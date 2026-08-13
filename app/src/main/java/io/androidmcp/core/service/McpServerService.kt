@@ -1,8 +1,26 @@
 package io.androidmcp.core.service
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
 import androidx.core.content.ContextCompat
+import io.androidmcp.AndroidMcpApp
+import io.androidmcp.MainActivity
+import io.androidmcp.R
+import io.androidmcp.core.log.AppLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 object McpServerLauncher {
     fun start(context: Context) {
@@ -17,6 +35,99 @@ object McpServerLauncher {
     }
 }
 
-class McpServerService : android.app.Service() {
-    override fun onBind(intent: Intent?) = null
+class McpServerService : Service() {
+
+    companion object {
+        private const val CHANNEL_ID = "mcp_server"
+        private const val NOTIF_ID = 1
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+        startForegroundCompat()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val app = application as AndroidMcpApp
+        val server = app.container.httpServer
+        val settings = app.container.settings
+
+        scope.launch {
+            server.start()
+        }
+
+        // 配置变化（host/port/token）→ 自动重启 server
+        scope.launch {
+            combine(
+                settings.bindHost,
+                settings.serverPort,
+                settings.accessToken,
+            ) { host, port, token -> Triple(host, port, token) }
+                .collect {
+                    if (server.running.value) {
+                        AppLogger.log("INFO", "Service", "settings changed, restarting server")
+                        server.stop()
+                        server.start()
+                    }
+                }
+        }
+
+        // 功能矩阵变化 → 重同步工具列表
+        scope.launch {
+            settings.featureMatrix.collect {
+                if (server.running.value) {
+                    AppLogger.log("INFO", "Service", "feature matrix changed, syncing tools")
+                    app.container.toolController.syncTools()
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        val app = application as AndroidMcpApp
+        scope.launch { app.container.httpServer.stop() }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun startForegroundCompat() {
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIF_ID, notification)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val pi = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_mcp)
+            .setContentTitle("Android MCP")
+            .setContentText("MCP server 运行中")
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "MCP Server",
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        manager.createNotificationChannel(channel)
+    }
 }

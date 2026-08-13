@@ -18,16 +18,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.service.McpServerLauncher
+import kotlinx.coroutines.launch
 
 @Composable
 fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val host by app.settings.bindHost.collectAsState(initial = "127.0.0.1")
     val port by app.settings.serverPort.collectAsState(initial = 8080)
     val token by app.settings.accessToken.collectAsState(initial = "")
@@ -72,12 +76,11 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 Text("访问令牌", style = MaterialTheme.typography.titleSmall)
                 Text(token.ifBlank { "（未生成）" })
                 OutlinedButton(onClick = {
-                    context.startActivity(
-                        android.content.Intent(context, io.androidmcp.MainActivity::class.java).apply {
-                            // 轮换令牌在 M6 接入真实生成逻辑
-                        },
-                    )
-                }) { Text("重新生成（M6 实现）") }
+                    scope.launch {
+                        app.settings.setAccessToken(app.settings.generateToken())
+                        AppLogger.log("INFO", "Server", "token rotated")
+                    }
+                }) { Text("重新生成") }
             }
         }
 
