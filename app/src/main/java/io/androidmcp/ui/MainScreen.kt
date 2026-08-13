@@ -1,0 +1,64 @@
+package io.androidmcp.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.androidmcp.core.di.AppContainer
+import io.androidmcp.ui.about.AboutScreen
+import io.androidmcp.ui.device.DeviceScreen
+import io.androidmcp.ui.features.FeaturesScreen
+import io.androidmcp.ui.logs.LogsScreen
+import io.androidmcp.ui.server.ServerScreen
+
+private data class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val tabs = listOf(
+    Tab("Server", Icons.Filled.Storage),
+    Tab("设备", Icons.Filled.Smartphone),
+    Tab("功能", Icons.Filled.Settings),
+    Tab("日志", Icons.Filled.List),
+    Tab("关于", Icons.Filled.Info),
+)
+
+@Composable
+fun MainScreen(app: AppContainer) {
+    var selected by remember { mutableIntStateOf(0) }
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = selected == index,
+                        onClick = { selected = index },
+                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        val contentModifier = Modifier.padding(innerPadding)
+        when (selected) {
+            0 -> ServerScreen(app, contentModifier)
+            1 -> DeviceScreen(app, contentModifier)
+            2 -> FeaturesScreen(app, contentModifier)
+            3 -> LogsScreen(contentModifier)
+            else -> AboutScreen(contentModifier)
+        }
+    }
+}
