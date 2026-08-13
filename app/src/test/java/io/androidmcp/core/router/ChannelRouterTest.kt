@@ -1,0 +1,123 @@
+package io.androidmcp.core.router
+
+import io.androidmcp.core.model.ScreenInfo
+import io.androidmcp.core.model.Snapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+
+class ChannelRouterTest {
+
+    private val screen = ScreenInfo(1080, 2400, 3f)
+    private val snap = Snapshot(screen = screen, timestamp = 1L)
+
+    private inner open class FakeA11y(var healthy: Boolean = true) : DeviceController {
+        val calls = mutableListOf<String>()
+        override suspend fun snapshot(): Snapshot {
+            calls += "snapshot"
+            if (!healthy) throw IllegalStateException("a11y down")
+            return snap
+        }
+        override suspend fun tap(x: Int, y: Int) { if (!healthy) throw IllegalStateException("a11y down") }
+        override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long) {}
+        override suspend fun longPress(x: Int, y: Int, durationMs: Long) {}
+        override suspend fun doubleTap(x: Int, y: Int) {}
+        override suspend fun typeText(text: String, targetElementId: Long?) {}
+        override suspend fun pressKey(keycode: Int): Boolean = true
+        override suspend fun screenshot(): ByteArray = byteArrayOf(1)
+    }
+
+    private inner open class FakeShizuku(var healthy: Boolean = true) : DeviceController {
+        override suspend fun snapshot(): Snapshot {
+            if (!healthy) throw IllegalStateException("shizuku down")
+            return snap
+        }
+        override suspend fun tap(x: Int, y: Int) { if (!healthy) throw IllegalStateException("shizuku down") }
+        override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long) {}
+        override suspend fun longPress(x: Int, y: Int, durationMs: Long) {}
+        override suspend fun doubleTap(x: Int, y: Int) {}
+        override suspend fun typeText(text: String, targetElementId: Long?) {}
+        override suspend fun pressKey(keycode: Int): Boolean = true
+        override suspend fun screenshot(): ByteArray = byteArrayOf(2)
+    }
+
+    private class FakeSettings(
+        private val matrix: Map<Operation, Set<Channel>>,
+        private val benchmark: Map<Operation, Map<Channel, Long>> = emptyMap(),
+    ) : SettingsRepositoryDelegate {
+        override suspend fun enabledChannels(operation: Operation): Set<Channel> =
+            matrix[operation] ?: emptySet()
+        override suspend fun preferredChannel(operation: Operation): Channel? =
+            benchmark[operation]?.minByOrNull { it.value }?.key
+    }
+
+    @Test
+    fun `uses preferred channel from benchmark`() = runBlocking {
+        val a11y = FakeA11y()
+        val router = ChannelRouter(a11y, FakeShizuku(), FakeSettings(
+            mapOf(Operation.SNAPSHOT to setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+            mapOf(Operation.SNAPSHOT to mapOf(Channel.ACCESSIBILITY to 10L, Channel.SHIZUKU to 2000L)),
+        ))
+        val result = router.snapshot()
+        assertEquals(snap, result)
+        assertEquals(listOf("snapshot"), a11y.calls)
+    }
+
+    @Test
+    fun `falls back when preferred channel fails`() = runBlocking {
+        val a11y = FakeA11y(healthy = false)
+        val shizuku = FakeShizuku()
+        val router = ChannelRouter(a11y, shizuku, FakeSettings(
+            mapOf(Operation.SNAPSHOT to setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+            mapOf(Operation.SNAPSHOT to mapOf(Channel.ACCESSIBILITY to 10L, Channel.SHIZUKU to 2000L)),
+        ))
+        val result = router.snapshot()
+        assertEquals(snap, result)
+    }
+
+    @Test
+    fun `forced channel bypasses benchmark`() = runBlocking {
+        val a11y = FakeA11y()
+        val shizuku = FakeShizuku(healthy = false)
+        val router = ChannelRouter(a11y, shizuku, FakeSettings(
+            mapOf(Operation.SNAPSHOT to setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+        ))
+        assertThrows(ChannelFailureException::class.java) {
+            runBlocking { router.snapshot(forced = Channel.SHIZUKU) }
+        }
+        Unit
+    }
+
+    @Test
+    fun `feature disabled when no channels enabled`() = runBlocking {
+        val router = ChannelRouter(FakeA11y(), FakeShizuku(), FakeSettings(
+            mapOf(Operation.SNAPSHOT to emptySet()),
+        ))
+        assertThrows(FeatureDisabledException::class.java) {
+            runBlocking { router.snapshot() }
+        }
+        Unit
+    }
+
+    @Test
+    fun `pressKey falls back when a11y returns false`() = runBlocking {
+        val a11y = object : FakeA11y() {
+            override suspend fun pressKey(keycode: Int): Boolean = false
+        }
+        val shizuku = object : FakeShizuku() {
+            var called = false
+            override suspend fun pressKey(keycode: Int): Boolean {
+                called = true
+                return true
+            }
+        }
+        val router = ChannelRouter(a11y, shizuku, FakeSettings(
+            mapOf(Operation.PRESS_KEY to setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+            mapOf(Operation.PRESS_KEY to mapOf(Channel.ACCESSIBILITY to 5L, Channel.SHIZUKU to 1000L)),
+        ))
+        assertTrue(router.pressKey(android.view.KeyEvent.KEYCODE_ENTER))
+        assertTrue(shizuku.called)
+    }
+}

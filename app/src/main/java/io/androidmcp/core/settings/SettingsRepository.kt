@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
+import io.androidmcp.core.router.SettingsRepositoryDelegate
 import io.androidmcp.core.router.toBenchmark
 import io.androidmcp.core.router.toCodec
 import io.androidmcp.core.router.toMatrix
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "android_mcp")
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val context: Context) : SettingsRepositoryDelegate {
 
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_complete")
@@ -87,10 +88,10 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.BENCHMARK] = results.toCodec() }
     }
 
-    suspend fun enabledChannels(operation: Operation): Set<Channel> =
+    override suspend fun enabledChannels(operation: Operation): Set<Channel> =
         featureMatrix.first()[operation] ?: emptySet()
 
-    suspend fun preferredChannel(operation: Operation): Channel? {
+    override suspend fun preferredChannel(operation: Operation): Channel? {
         val benchmark = benchmarkResults.first()[operation] ?: return null
         return benchmark.minByOrNull { it.value }?.key
     }

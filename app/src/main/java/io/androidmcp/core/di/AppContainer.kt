@@ -19,11 +19,9 @@ class AppContainer(context: Context) {
     val shizuku = ShizukuManager(context.applicationContext)
     val shizukuController = ShizukuController(shizuku)
 
-    val router = ChannelRouter()
+    val router = ChannelRouter(a11yController, shizukuController, settings)
     val benchmark = BenchmarkRunner(router, settings)
 
-    // M3+ 逐步填充：registry、shizuku、controllers、router、benchmark、mcp server
-    // M5: val router = ChannelRouter(a11yController, shizukuController, settings)
     // M6: val toolController = McpToolController(router, settings, registry)
     // M6: val httpServer = McpHttpServer(toolController, settings)
 }
