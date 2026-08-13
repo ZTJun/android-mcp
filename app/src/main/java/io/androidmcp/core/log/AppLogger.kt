@@ -19,15 +19,15 @@ object AppLogger {
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
 
-    private var nextSeq = 0L
+    private val nextSeq = java.util.concurrent.atomic.AtomicLong(0)
 
     fun log(level: String, tag: String, message: String) {
-        val entry = Entry(nextSeq++, System.currentTimeMillis(), level, tag, message)
+        val entry = Entry(nextSeq.getAndIncrement(), System.currentTimeMillis(), level, tag, message)
         _entries.update { (it + entry).takeLast(MAX_ENTRIES) }
     }
 
     fun clearForTest() {
         _entries.value = emptyList()
-        nextSeq = 0
+        nextSeq.set(0)
     }
 }
