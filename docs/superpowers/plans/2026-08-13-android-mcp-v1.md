@@ -263,6 +263,8 @@ git commit -m "chore: add app module build config"
 
 ### Task 3: Manifest、资源与最小可运行 Activity
 
+**前置修复（Kotlin 版本对齐，Task 2 代码审查发现）**：Ktor 3.5.2 / kotlin-sdk 传递依赖将 kotlin-stdlib 解析到 2.4.0，而 catalog 编译器为 2.0.21，首次编译可能报 metadata/IR 不兼容。处理：在 `gradle/libs.versions.toml` 将 `kotlin = "2.0.21"` 改为 `kotlin = "2.4.0"`（若插件仓库无 2.4.0 则退而用 `2.3.20`），`kotlin-compose` 插件版本随 alias 自动对齐。验证方式：`./gradlew :app:compileDebugKotlin` 必须成功。此改动计入 Task 3 的提交。
+
 **Files:**
 - Create: `app/src/main/AndroidManifest.xml`
 - Create: `app/src/main/res/values/strings.xml`
