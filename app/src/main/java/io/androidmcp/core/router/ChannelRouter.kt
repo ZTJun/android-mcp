@@ -70,7 +70,11 @@ class ChannelRouter(
             forced != null && forced in enabled -> listOf(forced)
             forced != null -> listOf(forced) + enabled
             else -> {
-                val preferred = settings.preferredChannel(operation) ?: enabled.first()
+                val benchmarkPreferred = settings.preferredChannel(operation)
+                val preferred = when {
+                    benchmarkPreferred != null && benchmarkPreferred in enabled -> benchmarkPreferred
+                    else -> enabled.first()
+                }
                 buildList {
                     add(preferred)
                     enabled.filter { it != preferred }.forEach { add(it) }
@@ -91,7 +95,7 @@ class ChannelRouter(
                 }
                 AppLogger.log("INFO", "Router", "${operation.name} -> ${channel.name} ok")
                 return value
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 lastError = e
                 AppLogger.log("WARN", "Router", "${operation.name} -> ${channel.name} failed: ${e.message}")
             }

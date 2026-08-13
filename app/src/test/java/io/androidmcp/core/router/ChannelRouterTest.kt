@@ -78,6 +78,19 @@ class ChannelRouterTest {
     }
 
     @Test
+    fun `benchmark preferred ignored when channel disabled in matrix`() = runBlocking {
+        val a11y = FakeA11y()
+        val shizuku = FakeShizuku()
+        val router = ChannelRouter(a11y, shizuku, FakeSettings(
+            mapOf(Operation.SNAPSHOT to setOf(Channel.SHIZUKU)),
+            mapOf(Operation.SNAPSHOT to mapOf(Channel.ACCESSIBILITY to 10L, Channel.SHIZUKU to 2000L)),
+        ))
+        val result = router.snapshot()
+        assertEquals(snap, result)
+        assertEquals(emptyList<String>(), a11y.calls)
+    }
+
+    @Test
     fun `forced channel bypasses benchmark`() = runBlocking {
         val a11y = FakeA11y()
         val shizuku = FakeShizuku(healthy = false)
