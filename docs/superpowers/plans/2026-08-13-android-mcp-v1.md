@@ -3222,7 +3222,7 @@ interface SettingsRepositoryDelegate {
 class ChannelRouter(
     private val a11y: DeviceController,
     private val shizuku: DeviceController,
-    private val settings: SettingsRepository,
+    private val settings: SettingsRepositoryDelegate,
 ) {
 
     suspend fun snapshot(forced: Channel? = null): Snapshot =
@@ -3244,7 +3244,7 @@ class ChannelRouter(
         execute(Operation.TYPE_TEXT, forced, { a11y.typeText(text, targetElementId) }, { shizuku.typeText(text, targetElementId) })
 
     suspend fun pressKey(keycode: Int, forced: Channel? = null): Boolean =
-        execute(Operation.PRESS_KEY, forced, { a11y.pressKey(keycode) }, { shizuku.pressKey(keycode) })
+        execute(Operation.PRESS_KEY, forced, { a11y.pressKey(keycode) }, { shizuku.pressKey(keycode) }, isSuccess = { it })
 
     suspend fun screenshot(forced: Channel? = null): ByteArray =
         execute(Operation.SCREENSHOT, forced, { a11y.screenshot() }, { shizuku.screenshot() })
@@ -3262,11 +3262,17 @@ class ChannelRouter(
         forced: Channel?,
         a11yImpl: suspend () -> T,
         shizukuImpl: suspend () -> T,
+        isSuccess: (T) -> Boolean = { true },
     ): T {
         val enabled = settings.enabledChannels(operation)
         if (enabled.isEmpty()) throw FeatureDisabledException(operation)
 
-        val preferred = forced ?: settings.preferredChannel(operation) ?: enabled.first()
+        val benchmarkPreferred = settings.preferredChannel(operation)
+        val preferred = when {
+            forced != null -> forced
+            benchmarkPreferred != null && benchmarkPreferred in enabled -> benchmarkPreferred
+            else -> enabled.first()
+        }
         val order = buildList {
             add(preferred)
             enabled.filter { it != preferred }.forEach { add(it) }
@@ -3279,9 +3285,14 @@ class ChannelRouter(
                     Channel.ACCESSIBILITY -> a11yImpl()
                     Channel.SHIZUKU -> shizukuImpl()
                 }
+                if (!isSuccess(value)) {
+                    throw IllegalStateException("${channel.name} 通道返回失败结果")
+                }
                 AppLogger.log("INFO", "Router", "${operation.name} -> ${channel.name} ok")
                 return value
-            } catch (e: Throwable) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 lastError = e
                 AppLogger.log("WARN", "Router", "${operation.name} -> ${channel.name} failed: ${e.message}")
             }
@@ -3293,7 +3304,7 @@ class ChannelRouter(
 
 - [ ] **Step 4: 让 SettingsRepository 实现 SettingsRepositoryDelegate**
 
-在 `SettingsRepository` 声明加 `: SettingsRepositoryDelegate`，并确认 `enabledChannels`、`preferredChannel` 的签名一致（已是 suspend，无需改动）。delegate 接口定义在 `ChannelRouter.kt` 同文件（与测试共享）。
+在 `SettingsRepository` 声明加 `: SettingsRepositoryDelegate`，并给 `enabledChannels`、`preferredChannel` 补 `override` 关键字。delegate 接口定义在 `ChannelRouter.kt` 同文件（与测试共享）。
 
 - [ ] **Step 5: 运行确认通过**
 
