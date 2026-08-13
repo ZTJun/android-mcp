@@ -70,6 +70,8 @@ class McpToolController(
                 "${def.name} ok (${System.currentTimeMillis() - start}ms)",
             )
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.log("ERROR", "Mcp", "${def.name} failed: ${e.message}")
             CallToolResult(
