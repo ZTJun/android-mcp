@@ -1,0 +1,109 @@
+package io.androidmcp.core.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import io.androidmcp.core.router.Channel
+import io.androidmcp.core.router.Operation
+import io.androidmcp.core.router.toBenchmark
+import io.androidmcp.core.router.toCodec
+import io.androidmcp.core.router.toMatrix
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "android_mcp")
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val ONBOARDING = booleanPreferencesKey("onboarding_complete")
+        val TOKEN = stringPreferencesKey("access_token")
+        val BIND_HOST = stringPreferencesKey("bind_host")
+        val PORT = intPreferencesKey("server_port")
+        val MATRIX = stringPreferencesKey("feature_matrix")
+        val BENCHMARK = stringPreferencesKey("benchmark_results")
+    }
+
+    val onboardingComplete: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.ONBOARDING] ?: false }
+
+    val accessToken: Flow<String> =
+        context.dataStore.data.map { it[Keys.TOKEN] ?: "" }
+
+    val bindHost: Flow<String> =
+        context.dataStore.data.map { it[Keys.BIND_HOST] ?: "127.0.0.1" }
+
+    val serverPort: Flow<Int> =
+        context.dataStore.data.map { it[Keys.PORT] ?: 8080 }
+
+    val featureMatrix: Flow<Map<Operation, Set<Channel>>> =
+        context.dataStore.data.map { prefs ->
+            val raw = prefs[Keys.MATRIX]
+            if (raw.isNullOrBlank()) defaultMatrix() else raw.toMatrix().ifEmpty { defaultMatrix() }
+        }
+
+    val benchmarkResults: Flow<Map<Operation, Map<Channel, Long>>> =
+        context.dataStore.data.map { prefs ->
+            prefs[Keys.BENCHMARK]?.toBenchmark() ?: emptyMap()
+        }
+
+    suspend fun setOnboardingComplete() {
+        context.dataStore.edit { it[Keys.ONBOARDING] = true }
+    }
+
+    suspend fun ensureToken(): String {
+        val existing = context.dataStore.data.map { it[Keys.TOKEN] }.first()
+        if (!existing.isNullOrBlank()) return existing
+        val token = generateToken()
+        context.dataStore.edit { it[Keys.TOKEN] = token }
+        return token
+    }
+
+    suspend fun setAccessToken(token: String) {
+        context.dataStore.edit { it[Keys.TOKEN] = token }
+    }
+
+    suspend fun setBindHost(host: String) {
+        context.dataStore.edit { it[Keys.BIND_HOST] = host }
+    }
+
+    suspend fun setServerPort(port: Int) {
+        context.dataStore.edit { it[Keys.PORT] = port }
+    }
+
+    suspend fun setEnabled(operation: Operation, channel: Channel, enabled: Boolean) {
+        val current = featureMatrix.first()
+        val channels = current[operation] ?: emptySet()
+        val updated = if (enabled) channels + channel else channels - channel
+        val matrix = current.toMutableMap().apply { this[operation] = updated }
+        context.dataStore.edit { it[Keys.MATRIX] = matrix.toCodec() }
+    }
+
+    suspend fun setBenchmarkResults(results: Map<Operation, Map<Channel, Long>>) {
+        context.dataStore.edit { it[Keys.BENCHMARK] = results.toCodec() }
+    }
+
+    suspend fun enabledChannels(operation: Operation): Set<Channel> =
+        featureMatrix.first()[operation] ?: emptySet()
+
+    suspend fun preferredChannel(operation: Operation): Channel? {
+        val benchmark = benchmarkResults.first()[operation] ?: return null
+        return benchmark.minByOrNull { it.value }?.key
+    }
+
+    suspend fun hasAnyChannel(operation: Operation): Boolean =
+        enabledChannels(operation).isNotEmpty()
+
+    fun defaultMatrix(): Map<Operation, Set<Channel>> =
+        Operation.entries.associateWith { setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU) }
+
+    fun generateToken(): String =
+        buildString {
+            val chars = "0123456789abcdef"
+            repeat(32) { append(chars.random()) }
+        }
+}
