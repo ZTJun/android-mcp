@@ -73,11 +73,13 @@ class ShizukuManager(private val context: Context) {
         val errFuture = java.util.concurrent.CompletableFuture.supplyAsync {
             process.errorStream.bufferedReader().use { it.readText() }
         }
-        val finished = kotlinx.coroutines.runBlocking {
-            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+        val finished = try {
+            java.util.concurrent.CompletableFuture.supplyAsync {
                 process.waitFor()
                 true
-            } ?: false
+            }.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            false
         }
         if (!finished) {
             process.destroy()
@@ -97,11 +99,13 @@ class ShizukuManager(private val context: Context) {
         val bytesFuture = java.util.concurrent.CompletableFuture.supplyAsync {
             process.inputStream.use { it.readBytes() }
         }
-        val finished = kotlinx.coroutines.runBlocking {
-            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+        val finished = try {
+            java.util.concurrent.CompletableFuture.supplyAsync {
                 process.waitFor()
                 true
-            } ?: false
+            }.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            false
         }
         if (!finished) {
             process.destroy()
