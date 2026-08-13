@@ -4,6 +4,7 @@ import android.content.Context
 import io.androidmcp.core.a11y.AccessibilityController
 import io.androidmcp.core.a11y.ElementRegistry
 import io.androidmcp.core.mcp.McpHttpServer
+import io.androidmcp.core.mcp.McpToolController
 import io.androidmcp.core.router.BenchmarkRunner
 import io.androidmcp.core.router.ChannelRouter
 import io.androidmcp.core.settings.SettingsRepository
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
 
     val router = ChannelRouter(a11yController, shizukuController, settings)
     val benchmark = BenchmarkRunner(router, settings)
+    val toolController = McpToolController(router, settings)
 
     // M6: val toolController = McpToolController(router, settings, registry)
     // M6: val httpServer = McpHttpServer(toolController, settings)
