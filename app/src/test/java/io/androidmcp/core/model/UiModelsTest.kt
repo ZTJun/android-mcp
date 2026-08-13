@@ -1,11 +1,10 @@
 package io.androidmcp.core.model
 
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UiModelsTest {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = SnapshotJson.instance
 
     @Test
     fun `snapshot serializes and deserializes round-trip`() {
