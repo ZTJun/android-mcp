@@ -34,7 +34,7 @@ class AccessibilityController(
         McpAccessibilityService.current.value
             ?: throw IllegalStateException("AccessibilityService 未连接，请在系统设置中开启本应用的辅助功能")
 
-    private suspend fun <T> withService(block: (AccessibilityService) -> T): T =
+    private suspend fun <T> withService(block: suspend (AccessibilityService) -> T): T =
         withContext(Dispatchers.Main.immediate) { block(requireService()) }
 
     override suspend fun snapshot(): Snapshot {
@@ -108,43 +108,49 @@ class AccessibilityController(
         }
     }
 
-    override suspend fun screenshot(): ByteArray = withService { service ->
-        val latch = CountDownLatch(1)
-        var result: AccessibilityService.ScreenshotResult? = null
-        var failure: Throwable? = null
-        service.takeScreenshot(
-            android.view.Display.DEFAULT_DISPLAY,
-            screenshotExecutor,
-            object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                    result = screenshot
-                    latch.countDown()
-                }
+    override suspend fun screenshot(): ByteArray {
+        val result = withService { service ->
+            val latch = CountDownLatch(1)
+            var screenshot: AccessibilityService.ScreenshotResult? = null
+            var failure: Throwable? = null
+            service.takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                screenshotExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(s: AccessibilityService.ScreenshotResult) {
+                        screenshot = s
+                        latch.countDown()
+                    }
 
-                override fun onFailure(errorCode: Int) {
-                    failure = IllegalStateException("takeScreenshot 失败 code=$errorCode")
-                    latch.countDown()
+                    override fun onFailure(errorCode: Int) {
+                        failure = IllegalStateException("takeScreenshot 失败 code=$errorCode")
+                        latch.countDown()
+                    }
+                },
+            )
+            withContext(Dispatchers.IO) {
+                if (!latch.await(5, TimeUnit.SECONDS)) {
+                    runCatching { screenshot?.hardwareBuffer?.close() }
+                    throw IllegalStateException("takeScreenshot 超时")
                 }
-            },
-        )
-        if (!latch.await(5, TimeUnit.SECONDS)) {
-            runCatching { result?.hardwareBuffer?.close() }
-            throw IllegalStateException("takeScreenshot 超时")
+                failure?.let { throw it }
+            }
+            screenshot ?: throw IllegalStateException("takeScreenshot 返回空")
         }
-        failure?.let { throw it }
-        val screenshot = result ?: throw IllegalStateException("takeScreenshot 返回空")
-        val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-            ?: throw IllegalStateException("wrapHardwareBuffer 返回空")
-        val software = hardware.copy(Bitmap.Config.ARGB_8888, false)
-            ?: throw IllegalStateException("无法将硬件位图拷贝为软件位图")
-        val out = ByteArrayOutputStream()
-        try {
-            check(software.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG 压缩失败" }
-        } finally {
-            runCatching { hardware.recycle() }
-            runCatching { screenshot.hardwareBuffer.close() }
+        return withContext(Dispatchers.IO) {
+            val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                ?: throw IllegalStateException("wrapHardwareBuffer 失败")
+            val software = hardware.copy(Bitmap.Config.ARGB_8888, false)
+                ?: throw IllegalStateException("无法将硬件位图拷贝为软件位图")
+            try {
+                val out = ByteArrayOutputStream()
+                check(software.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG 压缩失败" }
+                out.toByteArray()
+            } finally {
+                runCatching { hardware.recycle() }
+                runCatching { result.hardwareBuffer.close() }
+            }
         }
-        out.toByteArray()
     }
 
     /** 在实时树中按稳定 ID 查找节点（返回真机 AccessibilityNodeInfo） */
