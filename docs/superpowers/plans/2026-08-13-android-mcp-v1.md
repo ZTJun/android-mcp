@@ -2172,7 +2172,16 @@ class TreeBuilderTest {
     @Test
     fun `role strips package prefix`() {
         val src = SourceNode(
-            className = "android.widget.TextView", bounds = Bounds(0, 0, 1, 1),
+            className = "android.widget.TextView",
+            text = null,
+            contentDesc = null,
+            resourceId = null,
+            clickable = false,
+            focused = false,
+            selected = false,
+            enabled = true,
+            visible = true,
+            bounds = Bounds(0, 0, 1, 1),
             children = emptyList(),
         )
         assertEquals("TextView", TreeBuilder.build(src, 0).role)
