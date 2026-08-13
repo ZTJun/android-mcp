@@ -1126,7 +1126,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.ui.MainScreen
@@ -1150,7 +1153,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TextPlaceholder(text: String) {
-    androidx.compose.material3.Text(text, modifier = androidx.compose.ui.Modifier.padding(24.dp))
+    androidx.compose.material3.Text(
+        text,
+        modifier = Modifier.padding(24.dp),
+    )
 }
 ```
 
