@@ -95,6 +95,8 @@ class ChannelRouter(
                 }
                 AppLogger.log("INFO", "Router", "${operation.name} -> ${channel.name} ok")
                 return value
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
                 AppLogger.log("WARN", "Router", "${operation.name} -> ${channel.name} failed: ${e.message}")
