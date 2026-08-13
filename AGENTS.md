@@ -22,6 +22,7 @@
 - 启动基准测试（每操作×通道 N=5 中位数）→ 每操作首选通道；运行时失败自动 fallback；客户端可 `channel: auto/accessibility/shizuku` 强制
 - 11 个 MCP 工具：take_snapshot / take_screenshot(可标注) / wait_for_element(事件驱动) / tap / swipe / long_press / double_tap / type_text(中文) / press_key / get_device_state / list_installed_apps
 - 模拟器端到端验证通过（Android 14 AVD，三轮验证+修复循环）：协议、鉴权 401、fallback、动态注册、中文输入均实测通过
+- **实战 demo 通过**：仅用 MCP 工具完成"设置 → 应用 → 搜索 → 卸载小红书 → 确认"全流程（详见下文"客户端用法"）
 
 ## 架构速览
 
@@ -76,6 +77,38 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | `niki914/agentic-nexus` | 手机原生 agent（Accessibility/Root/Shizuku） |
 | `JuanCF/scrcpy-mcp`、`mikepenz/adbfriend` | ADB/scrcpy 视觉方案 |
 | 官方 `modelcontextprotocol/kotlin-sdk` | MCP Kotlin SDK（本项目的协议栈基础） |
+
+## MCP 驱动开发（客户端用法与实战经验）
+
+### 现成客户端脚本（`scripts/`）
+
+- `scripts/mcp.py`：零依赖 MCP 客户端（curl+python3）。会话管理（initialize→Mcp-Session-Id→TTL 过期重建）、SSE/JSON 双格式响应解析、`notifications/initialized` 无响应体容忍。快捷命令：
+  ```bash
+  python3 scripts/mcp.py                # 建会话
+  python3 scripts/mcp.py tools/list
+  python3 scripts/mcp.py snap           # = take_snapshot
+  python3 scripts/mcp.py tap 672 439    # 坐标点击
+  python3 scripts/mcp.py press home     # 按键
+  python3 scripts/mcp.py swipe 300 2000 300 500 300
+  python3 scripts/mcp.py call take_screenshot '{"annotated":true}'
+  ```
+  环境变量：`MCP_URL`（默认 http://127.0.0.1:18081/mcp）、`MCP_TOKEN`（必填，取 App Server Tab 显示的 token，或写入 `~/.config/android-mcp/token`）、`MCP_SESSION`
+- `scripts/snap.py`：take_snapshot 紧凑视图（文本/描述/可点击/坐标中心，默认 110 行），agent 决策用——比完整 JSON 省 token 一个量级
+
+### OpenCode 实例接入
+
+opencode 配置（opencode.jsonc）已注册 `android-mcp`（remote，http://127.0.0.1:18081/mcp + Bearer token）。前提：模拟器运行 + App 内 server 开关打开 + `adb forward tcp:18081 tcp:8080`。token 在 App Server Tab 轮换后需同步改配置。opencode 不会热加载配置，改后需重启实例。
+
+### 实战经验（卸载小红书 demo 总结）
+
+1. **连接**：模拟器 console `redir` 与 `adb forward` 端口会冲突（"Address already in use"），且 console redir 实测 Connection reset——**统一用 `adb forward`**；清理时 `adb forward --remove tcp:18081`
+2. **快照判屏**：跨应用后 `activity` 字段滞后，判断当前屏幕**优先看 `packageName`**（package 准、activity 慢半拍）
+3. **中文 UI 导航**：设置 app 是中文界面，元素 text 就是中文；应用列表按拼音排序找不到目标时，**搜索框 + `type_text` 中文（channel=accessibility）是最快路径**（EditText 聚焦后 ACTION_SET_TEXT 直接生效，实测可靠）
+4. **系统弹窗可读**：PackageInstaller 确认对话框暴露在 a11y 树顶层（alertTitle/button1=确定/button2=取消），直接 tap 即可
+5. **节奏**：每次 tap/输入后 sleep 2s 再快照（a11y 事件 100ms 合并 + 页面动画），稳定可靠
+6. **越界元素**：桌面网格边缘图标（如小红书中心 x=1361 > 屏宽 1344）部分裁剪，点击可能不稳——优先用设置/搜索路径
+7. **验证卸载**：`list_installed_apps`（shizuku `pm list packages`）做跨通道验证，比再看一遍 UI 快且确定
+8. **会话**：无响应体（202）是通知类正常的；会话过期报 "Session not found" 时重建 initialize 即可
 
 ## 注意事项与坑（写代码前必读）
 
