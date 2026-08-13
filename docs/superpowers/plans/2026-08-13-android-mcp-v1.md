@@ -278,6 +278,9 @@ git commit -m "chore: add app module build config"
 - Create: `app/src/main/res/drawable/ic_stat_mcp.xml`
 - Create: `app/src/main/java/io/androidmcp/MainActivity.kt`
 - Create: `app/src/main/java/io/androidmcp/ui/theme/Theme.kt`
+- Create: `app/src/main/java/io/androidmcp/AndroidMcpApp.kt`（空壳，Task 7 替换）
+- Create: `app/src/main/java/io/androidmcp/core/a11y/McpAccessibilityService.kt`（空壳，Task 15 替换）
+- Create: `app/src/main/java/io/androidmcp/core/service/McpServerService.kt`（空壳，Task 26 替换）
 
 - [ ] **Step 1: AndroidManifest.xml**
 
@@ -286,13 +289,14 @@ git commit -m "chore: add app module build config"
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".AndroidMcpApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
