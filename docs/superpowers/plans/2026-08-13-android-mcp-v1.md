@@ -2996,7 +2996,7 @@ class ShizukuController(
         if (text.any { it.code > 127 }) {
             throw IllegalStateException("input text 仅支持 ASCII；中文请使用 a11y 通道（channel=accessibility）")
         }
-        runChecked("input text ${escapeShell(text)}")
+        runChecked("input text '${text.replace("'", "'\\''")}'")
     }
 
     override suspend fun pressKey(keycode: Int): Boolean = withContext(Dispatchers.IO) {
@@ -3005,7 +3005,7 @@ class ShizukuController(
     }
 
     override suspend fun screenshot(): ByteArray = withContext(Dispatchers.IO) {
-        shizuku.runShell("screencap -p /data/local/tmp/android_mcp_s.png")
+        runChecked("screencap -p /data/local/tmp/android_mcp_s.png")
         shizuku.runShellBytes("cat /data/local/tmp/android_mcp_s.png")
     }
 
@@ -3027,8 +3027,7 @@ class ShizukuController(
         }
     }
 
-    private fun escapeShell(text: String): String =
-        text.replace(" ", "%s").replace("'", "\\'")
+
 }
 ```
 
