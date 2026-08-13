@@ -45,13 +45,15 @@ object WaitForElement {
             if (appear) node else if (node == null) MARKER else null
         }
 
-        val eventDriven = withTimeoutOrNull(timeoutMs) {
-            registry.live
-                .filter { it.timestamp > 0 }
-                .map { matchesSnapshot(it.root) }
-                .filter { it != null }
-                .first()
-        }
+        val eventDriven = if (registry.version.value > 0) {
+            withTimeoutOrNull(timeoutMs) {
+                registry.live
+                    .filter { it.timestamp > 0 }
+                    .map { matchesSnapshot(it.root) }
+                    .filter { it != null }
+                    .first()
+            }
+        } else null
         if (eventDriven != null) {
             return if (appear) true to eventDriven else true to null
         }
@@ -59,7 +61,13 @@ object WaitForElement {
         // 事件流超时未命中 → 轮询兜底（双通道均启用时仍有快照变化）
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            val snap = runCatching { router.snapshot(forced = null) }.getOrNull()
+            val snap = try {
+                router.snapshot(forced = null)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             val node = snap?.root?.let { matchesSnapshot(it) }
             if (node != null) return if (appear) true to node else true to null
             delay(500)

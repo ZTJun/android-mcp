@@ -127,7 +127,15 @@ object ToolDefinitions {
             val png = router.screenshot(forced = ToolArgs.channel(args))
             val scale = (ToolArgs.int(args, "scale") ?: 100).coerceIn(1, 100)
             val annotated = ToolArgs.bool(args, "annotated") ?: false
-            val snapshot = runCatching { router.snapshot(forced = ToolArgs.channel(args)) }.getOrNull()
+            val snapshot = if (annotated) {
+                try {
+                    router.snapshot(forced = ToolArgs.channel(args))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            } else null
             val finalPng = ScreenshotProcessor.process(png, snapshot, annotated, scale)
             val base64 = android.util.Base64.encodeToString(finalPng, android.util.Base64.NO_WRAP)
             val meta = buildJsonObject {
@@ -301,7 +309,13 @@ object ToolDefinitions {
             operation = Operation.SNAPSHOT,
             schema = schemaOf(buildJsonObject { }, emptyList()),
         ) { router, args ->
-            val snap = runCatching { router.snapshot(forced = null) }.getOrNull()
+            val snap = try {
+                router.snapshot(forced = null)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             val body = DeviceStateBuilder.build(snap)
             CallToolResult(content = listOf(text(body)))
         },
