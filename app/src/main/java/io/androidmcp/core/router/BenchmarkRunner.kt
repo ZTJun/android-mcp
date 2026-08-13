@@ -51,6 +51,8 @@ class BenchmarkRunner(
                 val t0 = SystemClock.elapsedRealtime()
                 runBenchOp(op, channel)
                 times += SystemClock.elapsedRealtime() - t0
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.log("WARN", "Benchmark", "${op.name}/${channel.name} 失败: ${e.message}")
                 return null
