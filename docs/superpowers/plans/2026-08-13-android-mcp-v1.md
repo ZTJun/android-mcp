@@ -1408,7 +1408,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
-import io.androidmcp.core.service.McpServerService
+import io.androidmcp.core.service.McpServerLauncher
 import kotlinx.coroutines.flow.combine
 
 @Composable
@@ -1431,9 +1431,9 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                         checked = running,
                         onCheckedChange = { want ->
                             if (want) {
-                                McpServerService.start(context)
+                                McpServerLauncher.start(context)
                             } else {
-                                McpServerService.stop(context)
+                                McpServerLauncher.stop(context)
                             }
                         },
                     )
@@ -1493,20 +1493,20 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 
-object McpServerService {
+object McpServerLauncher {
     fun start(context: Context) {
         ContextCompat.startForegroundService(
             context,
-            Intent(context, McpServerServiceImpl::class.java),
+            Intent(context, McpServerService::class.java),
         )
     }
 
     fun stop(context: Context) {
-        context.stopService(Intent(context, McpServerServiceImpl::class.java))
+        context.stopService(Intent(context, McpServerService::class.java))
     }
 }
 
-class McpServerServiceImpl : android.app.Service() {
+class McpServerService : android.app.Service() {
     override fun onBind(intent: Intent?) = null
 }
 ```
@@ -4386,20 +4386,20 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-object McpServerService {
+object McpServerLauncher {
     fun start(context: Context) {
         ContextCompat.startForegroundService(
             context,
-            Intent(context, McpServerServiceImpl::class.java),
+            Intent(context, McpServerService::class.java),
         )
     }
 
     fun stop(context: Context) {
-        context.stopService(Intent(context, McpServerServiceImpl::class.java))
+        context.stopService(Intent(context, McpServerService::class.java))
     }
 }
 
-class McpServerServiceImpl : Service() {
+class McpServerService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "mcp_server"
