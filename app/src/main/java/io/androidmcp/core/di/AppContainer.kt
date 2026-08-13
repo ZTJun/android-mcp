@@ -13,7 +13,6 @@ import io.androidmcp.core.shizuku.ShizukuManager
 
 class AppContainer(context: Context) {
     val settings = SettingsRepository(context.applicationContext)
-    val httpServer = McpHttpServer()
 
     val registry = ElementRegistry()
     val a11yController = AccessibilityController(registry)
@@ -23,6 +22,7 @@ class AppContainer(context: Context) {
     val router = ChannelRouter(a11yController, shizukuController, settings)
     val benchmark = BenchmarkRunner(router, settings)
     val toolController = McpToolController(router, settings)
+    val httpServer = McpHttpServer(toolController, settings)
 
     // M6: val toolController = McpToolController(router, settings, registry)
     // M6: val httpServer = McpHttpServer(toolController, settings)
