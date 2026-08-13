@@ -37,7 +37,10 @@ class AccessibilityController(
     private suspend fun <T> withService(block: (AccessibilityService) -> T): T =
         withContext(Dispatchers.Main.immediate) { block(requireService()) }
 
-    override suspend fun snapshot(): Snapshot = registry.latest.value
+    override suspend fun snapshot(): Snapshot {
+        requireService()
+        return registry.latest.value
+    }
 
     override suspend fun tap(x: Int, y: Int): Unit = withService { service ->
         val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
