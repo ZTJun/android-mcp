@@ -2847,8 +2847,8 @@ import io.androidmcp.core.model.UiNode
  */
 object UiautomatorParser {
 
-    private val boundsRegex = Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""")
-    private val attrRegex = Regex("""(text|resource-id|class|content-desc|clickable|focused|selected|enabled|index)="([^"]*)"""")
+    private val boundsRegex = Regex("""\[(\d+),(\d+)\]\[(\d+),(\d+)\]""")
+    private val attrRegex = Regex("""(?:^|\s)(text|resource-id|class|content-desc|clickable|focused|selected|enabled|index|bounds)="([^"]*)"""")
 
     fun parse(xml: String, windowId: Int = 0): UiNode? {
         if (xml.isBlank()) return null
