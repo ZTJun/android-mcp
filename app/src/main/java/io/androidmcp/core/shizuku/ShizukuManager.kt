@@ -73,7 +73,12 @@ class ShizukuManager(private val context: Context) {
         val errFuture = java.util.concurrent.CompletableFuture.supplyAsync {
             process.errorStream.bufferedReader().use { it.readText() }
         }
-        val finished = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val finished = kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                process.waitFor()
+                true
+            } ?: false
+        }
         if (!finished) {
             process.destroy()
             throw IllegalStateException("命令执行超时: $command")
@@ -92,7 +97,12 @@ class ShizukuManager(private val context: Context) {
         val bytesFuture = java.util.concurrent.CompletableFuture.supplyAsync {
             process.inputStream.use { it.readBytes() }
         }
-        val finished = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val finished = kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                process.waitFor()
+                true
+            } ?: false
+        }
         if (!finished) {
             process.destroy()
             throw IllegalStateException("命令执行超时: $command")
