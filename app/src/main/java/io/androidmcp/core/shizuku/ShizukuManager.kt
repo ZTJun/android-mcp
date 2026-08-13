@@ -2,12 +2,9 @@ package io.androidmcp.core.shizuku
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Parcel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuRemoteProcess
 
 class ShizukuManager(private val context: Context) {
 
@@ -59,27 +56,13 @@ class ShizukuManager(private val context: Context) {
     }
 
     /**
-     * 通过 IShizukuService 创建远程进程。
-     * Shizuku.newProcess 在 API 13.1.x 中已被移除（README 建议改用 UserService），
-     * 这里走公开的 AIDL 接口 + ShizukuRemoteProcess 的公开 CREATOR 恢复相同行为。
-     */
-    private fun newProcess(cmd: Array<String>, env: Array<String>?, dir: String?): ShizukuRemoteProcess {
-        val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
-        val remote = service.newProcess(cmd, env, dir)
-        val parcel = Parcel.obtain()
-        parcel.writeStrongBinder(remote.asBinder())
-        parcel.setDataPosition(0)
-        return ShizukuRemoteProcess.CREATOR.createFromParcel(parcel).also { parcel.recycle() }
-    }
-
-    /**
      * 以 shell (uid 2000) 身份执行命令，返回输出。
      * 进程在 timeoutMs 内未退出则销毁并抛异常。
      */
     fun runShell(command: String, timeoutMs: Long = 30_000): ShellResult {
         if (!pingBinder()) throw IllegalStateException("Shizuku 未运行，请在 Shizuku 中启动服务")
         if (!isPermissionGranted()) throw IllegalStateException("Shizuku 权限未授予")
-        val process = newProcess(
+        val process = Shizuku.newProcess(
             arrayOf("sh", "-c", command),
             null,
             null,
@@ -105,7 +88,7 @@ class ShizukuManager(private val context: Context) {
     fun runShellBytes(command: String, timeoutMs: Long = 30_000): ByteArray {
         if (!pingBinder()) throw IllegalStateException("Shizuku 未运行，请在 Shizuku 中启动服务")
         if (!isPermissionGranted()) throw IllegalStateException("Shizuku 权限未授予")
-        val process = newProcess(arrayOf("sh", "-c", command), null, null)
+        val process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
         val bytesFuture = java.util.concurrent.CompletableFuture.supplyAsync {
             process.inputStream.use { it.readBytes() }
         }
