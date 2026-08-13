@@ -32,7 +32,7 @@ fun LogsScreen(modifier: Modifier = Modifier) {
         modifier = modifier,
         contentPadding = PaddingValues(12.dp),
     ) {
-        items(entries, key = { it.time to it.message }) { entry ->
+        items(entries, key = { it.seq }) { entry ->
             val time = remember(entry.time) {
                 SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(entry.time))
             }
