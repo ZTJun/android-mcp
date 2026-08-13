@@ -57,11 +57,13 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
     }
 
     suspend fun ensureToken(): String {
-        val existing = context.dataStore.data.map { it[Keys.TOKEN] }.first()
-        if (!existing.isNullOrBlank()) return existing
         val token = generateToken()
-        context.dataStore.edit { it[Keys.TOKEN] = token }
-        return token
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.TOKEN].isNullOrBlank()) {
+                prefs[Keys.TOKEN] = token
+            }
+        }
+        return context.dataStore.data.map { it[Keys.TOKEN] }.first() ?: token
     }
 
     suspend fun setAccessToken(token: String) {
@@ -77,11 +79,14 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
     }
 
     suspend fun setEnabled(operation: Operation, channel: Channel, enabled: Boolean) {
-        val current = featureMatrix.first()
-        val channels = current[operation] ?: emptySet()
-        val updated = if (enabled) channels + channel else channels - channel
-        val matrix = current.toMutableMap().apply { this[operation] = updated }
-        context.dataStore.edit { it[Keys.MATRIX] = matrix.toCodec() }
+        context.dataStore.edit { prefs ->
+            val raw = prefs[Keys.MATRIX]
+            val matrix = (if (raw.isNullOrBlank()) defaultMatrix() else raw.toMatrix().ifEmpty { defaultMatrix() }).toMutableMap()
+            val channels = (matrix[operation] ?: emptySet()).toMutableSet()
+            if (enabled) channels.add(channel) else channels.remove(channel)
+            matrix[operation] = channels
+            prefs[Keys.MATRIX] = matrix.toCodec()
+        }
     }
 
     suspend fun setBenchmarkResults(results: Map<Operation, Map<Channel, Long>>) {
