@@ -3,8 +3,34 @@ package io.androidmcp.core.mcp
 import io.androidmcp.core.a11y.ElementRegistry
 import io.androidmcp.core.model.UiNode
 import io.androidmcp.core.router.ChannelRouter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 
 object WaitForElement {
+
+    fun matches(node: UiNode, text: String?, desc: String?, resId: String?): Boolean {
+        if (text != null && node.text != text) return false
+        if (desc != null && node.contentDesc != desc) return false
+        if (resId != null && node.resourceId != resId) return false
+        return true
+    }
+
+    fun anyMatch(root: UiNode?, text: String?, desc: String?, resId: String?): UiNode? {
+        if (root == null) return null
+        if (matches(root, text, desc, resId)) return root
+        root.children.forEach { child ->
+            anyMatch(child, text, desc, resId)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * 订阅 a11y 事件流等待条件成立。若 a11y 通道不可用（事件流无更新），
+     * 退化为轮询 snapshot（500ms 间隔）。
+     */
     suspend fun wait(
         router: ChannelRouter,
         registry: ElementRegistry,
@@ -14,7 +40,37 @@ object WaitForElement {
         appear: Boolean,
         timeoutMs: Long,
     ): Pair<Boolean, UiNode?> {
-        // Task 23 完整实现（事件驱动等待）
+        val matchesSnapshot: (UiNode?) -> UiNode? = { root ->
+            val node = anyMatch(root, text, desc, resId)
+            if (appear) node else if (node == null) MARKER else null
+        }
+
+        val eventDriven = withTimeoutOrNull(timeoutMs) {
+            registry.live
+                .filter { it.timestamp > 0 }
+                .map { matchesSnapshot(it.root) }
+                .filter { it != null }
+                .first()
+        }
+        if (eventDriven != null) {
+            return if (appear) true to eventDriven else true to null
+        }
+
+        // 事件流超时未命中 → 轮询兜底（双通道均启用时仍有快照变化）
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val snap = runCatching { router.snapshot(forced = null) }.getOrNull()
+            val node = snap?.root?.let { matchesSnapshot(it) }
+            if (node != null) return if (appear) true to node else true to null
+            delay(500)
+        }
         return false to null
     }
 }
+
+/** 内部占位：消失条件命中时表示"元素已消失" */
+private val MARKER = io.androidmcp.core.model.UiNode(
+    id = Long.MIN_VALUE,
+    role = "MARKER",
+    bounds = io.androidmcp.core.model.Bounds(0, 0, 0, 0),
+)
