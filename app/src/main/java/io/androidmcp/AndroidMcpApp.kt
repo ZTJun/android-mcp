@@ -9,6 +9,12 @@ class AndroidMcpApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         container = AppContainer(this)
+    }
+
+    companion object {
+        lateinit var instance: AndroidMcpApp
+            private set
     }
 }
