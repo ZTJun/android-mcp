@@ -4627,8 +4627,8 @@ git commit -m "feat: startup auto-benchmark when both channels ready"
 1. Server Tab 打开开关，确认"运行中"
 2. 电脑与手机同网段（或 `adb reverse tcp:8080 tcp:8080`），浏览器访问 `http://127.0.0.1:8080/mcp`
 3. 使用 MCP Inspector（`npx @modelcontextprotocol/inspector`，选择 Remote / Streamable HTTP，URL 填 `http://127.0.0.1:8080/mcp`，在自定义 header 中加 `Authorization: Bearer <token>`）
-4. 验证清单（每项记录结果与延迟）：
-   - [ ] `tools/list` 返回 12 个工具
+4. 验证清单（每项记录结果与延迟；注意共 11 个工具）：
+   - [ ] `tools/list` 返回 11 个工具
    - [ ] `take_snapshot` 返回嵌套 JSON 树
    - [ ] `take_screenshot` 返回图片 + 元数据
    - [ ] `take_screenshot annotated=true` 出现红色编号框
