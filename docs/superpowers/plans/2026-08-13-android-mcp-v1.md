@@ -709,6 +709,7 @@ package io.androidmcp.core.settings
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.router.toCodec
+import io.androidmcp.core.router.toMatrix
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -794,6 +795,7 @@ fun String.toMatrix(): Map<Operation, Set<Channel>> {
         .mapKeys { it.key!! }
 }
 
+@kotlin.jvm.JvmName("toBenchmarkCodec")
 fun Map<Operation, Map<Channel, Long>>.toCodec(): String {
     val dto = BenchmarkDto(flatMap { (op, byChannel) ->
         byChannel.entries.map { (ch, ms) -> BmEntryDto(op.name, ch.name, ms) }
