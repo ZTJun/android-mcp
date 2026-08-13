@@ -3,6 +3,7 @@ package io.androidmcp.core.log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 object AppLogger {
     data class Entry(
@@ -24,9 +25,5 @@ object AppLogger {
 
     fun clearForTest() {
         _entries.value = emptyList()
-    }
-
-    private fun MutableStateFlow<List<Entry>>.update(transform: (List<Entry>) -> List<Entry>) {
-        value = transform(value)
     }
 }
