@@ -5,6 +5,7 @@ import io.androidmcp.core.model.ScreenInfo
 import io.androidmcp.core.model.Snapshot
 import io.androidmcp.core.model.UiNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -32,8 +33,8 @@ class ElementRegistryTest {
     fun `nodeId is stable for same path and differs for different path`() {
         assertEquals(ElementRegistry.nodeId(0, "0/2/1"), ElementRegistry.nodeId(0, "0/2/1"))
         assertEquals(ElementRegistry.nodeId(7, "0/2"), ElementRegistry.nodeId(7, "0/2"))
-        assert(ElementRegistry.nodeId(0, "0/1") != ElementRegistry.nodeId(0, "0/2"))
-        assert(ElementRegistry.nodeId(0, "0/1") != ElementRegistry.nodeId(1, "0/1"))
+        assertNotEquals(ElementRegistry.nodeId(0, "0/1"), ElementRegistry.nodeId(0, "0/2"))
+        assertNotEquals(ElementRegistry.nodeId(0, "0/1"), ElementRegistry.nodeId(1, "0/1"))
     }
 
     @Test
