@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class AccessibilityController(
@@ -106,16 +107,14 @@ class AccessibilityController(
 
     override suspend fun screenshot(): ByteArray = withService { service ->
         val latch = CountDownLatch(1)
-        var bitmap: Bitmap? = null
-        var hardwareBuffer: android.hardware.HardwareBuffer? = null
+        var result: AccessibilityService.ScreenshotResult? = null
         var failure: Throwable? = null
         service.takeScreenshot(
             android.view.Display.DEFAULT_DISPLAY,
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
+            screenshotExecutor,
             object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                    hardwareBuffer = screenshot.hardwareBuffer
-                    bitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                    result = screenshot
                     latch.countDown()
                 }
 
@@ -125,47 +124,45 @@ class AccessibilityController(
                 }
             },
         )
-        check(latch.await(5, TimeUnit.SECONDS)) { "takeScreenshot 超时" }
+        if (!latch.await(5, TimeUnit.SECONDS)) {
+            runCatching { result?.hardwareBuffer?.close() }
+            throw IllegalStateException("takeScreenshot 超时")
+        }
         failure?.let { throw it }
-        val bmp = bitmap ?: throw IllegalStateException("takeScreenshot 返回空")
+        val screenshot = result ?: throw IllegalStateException("takeScreenshot 返回空")
+        val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+            ?: throw IllegalStateException("wrapHardwareBuffer 返回空")
+        val software = hardware.copy(Bitmap.Config.ARGB_8888, false)
+            ?: throw IllegalStateException("无法将硬件位图拷贝为软件位图")
         val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-        hardwareBuffer?.close()
+        try {
+            check(software.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG 压缩失败" }
+        } finally {
+            runCatching { hardware.recycle() }
+            runCatching { screenshot.hardwareBuffer.close() }
+        }
         out.toByteArray()
     }
 
     /** 在实时树中按稳定 ID 查找节点（返回真机 AccessibilityNodeInfo） */
     private fun AccessibilityNodeInfo.findByStableId(id: Long): AccessibilityNodeInfo? {
-        if (ElementRegistry.nodeId(0, livePath()) == id) return this
+        if (ElementRegistry.nodeId(0, "0") == id) return this
         for (i in 0 until childCount) {
-            getChild(i)?.findByStableId(id)?.let { return it }
+            getChild(i)?.findByStableIdInPath("0/$i", id)?.let { return it }
         }
         return null
     }
 
-    /** 从根到当前节点的索引路径（与 TreeBuilder 的 path 规则一致） */
-    private fun AccessibilityNodeInfo.livePath(): String {
-        val path = mutableListOf<Int>()
-        var node: AccessibilityNodeInfo? = this
-        while (node != null) {
-            val parent = node.parent
-            if (parent == null) {
-                path.add(0, 0)
-                break
-            }
-            var index = 0
-            var found = false
-            for (i in 0 until parent.childCount) {
-                if (parent.getChild(i) === node) {
-                    index = i
-                    found = true
-                    break
-                }
-            }
-            if (!found) return "0"
-            path.add(0, index)
-            node = parent
+    /** 沿路径（与 TreeBuilder 的 path 规则一致）下钻查找节点，避免依赖不可靠的节点对象身份 */
+    private fun AccessibilityNodeInfo.findByStableIdInPath(path: String, id: Long): AccessibilityNodeInfo? {
+        if (ElementRegistry.nodeId(0, path) == id) return this
+        for (i in 0 until childCount) {
+            getChild(i)?.findByStableIdInPath("$path/$i", id)?.let { return it }
         }
-        return path.joinToString("/")
+        return null
+    }
+
+    companion object {
+        private val screenshotExecutor = Executors.newSingleThreadExecutor()
     }
 }
