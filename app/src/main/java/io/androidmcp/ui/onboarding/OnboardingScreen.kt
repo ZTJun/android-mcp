@@ -89,7 +89,10 @@ fun OnboardingScreen(app: AppContainer) {
                     )
                 }) { Text("打开 Shizuku") }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = ::next) { Text("已启动，下一步") }
+                OutlinedButton(onClick = {
+                    if (app.shizuku.pingBinder()) app.shizuku.requestPermission()
+                    next()
+                }) { Text("已启动，下一步") }
             }
             3 -> {
                 Text("步骤 3/3：访问令牌", style = MaterialTheme.typography.titleMedium)

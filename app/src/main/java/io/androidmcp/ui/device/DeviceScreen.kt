@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val latestSnapshot by app.registry.latest.collectAsStateWithLifecycle()
     val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
     val shizukuAlive by app.shizuku.binderAlive.collectAsStateWithLifecycle()
+    val shizukuPermission by app.shizuku.permissionGranted.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -47,6 +49,10 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 Text("通道健康", style = MaterialTheme.typography.titleMedium)
                 ChannelRow("AccessibilityService", a11yConnected)
                 ChannelRow("Shizuku", shizukuAlive)
+                if (shizukuAlive && !shizukuPermission) {
+                    Button(onClick = { app.shizuku.requestPermission() }) { Text("请求 Shizuku 授权") }
+                    Text("Shizuku 已运行但未授权本应用", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
 
