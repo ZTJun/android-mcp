@@ -20,7 +20,11 @@ object ScreenshotProcessor {
             ?: throw IllegalStateException("截图解码失败")
         val targetW = source.width * scale / 100
         val targetH = source.height * scale / 100
-        val bitmap = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+        val bitmap = if (scale == 100) {
+            source.copy(Bitmap.Config.ARGB_8888, true)
+        } else {
+            Bitmap.createScaledBitmap(source, targetW, targetH, true)
+        }
         val canvas = Canvas(bitmap)
         if (annotated && snapshot?.root != null) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
