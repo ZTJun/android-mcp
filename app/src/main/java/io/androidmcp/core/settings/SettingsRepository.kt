@@ -102,9 +102,11 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
     fun defaultMatrix(): Map<Operation, Set<Channel>> =
         Operation.entries.associateWith { setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU) }
 
-    fun generateToken(): String =
-        buildString {
-            val chars = "0123456789abcdef"
-            repeat(32) { append(chars.random()) }
+    fun generateToken(): String {
+        val chars = "0123456789abcdef"
+        val random = java.security.SecureRandom()
+        return buildString {
+            repeat(32) { append(chars[random.nextInt(chars.length)]) }
         }
+    }
 }
