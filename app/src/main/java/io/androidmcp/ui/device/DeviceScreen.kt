@@ -1,18 +1,75 @@
 package io.androidmcp.ui.device
 
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.di.AppContainer
 
 @Composable
 fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        Text("设备")
-        Text("（M2 后续填实）")
+    val context = LocalContext.current
+    val latestSnapshot by app.registry.latest.collectAsStateWithLifecycle()
+    val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
+    val shizukuAlive by app.shizuku.binderAlive.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("设备", style = MaterialTheme.typography.titleMedium)
+                Text("${Build.MANUFACTURER} ${Build.MODEL}")
+                Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                val dm = context.resources.displayMetrics
+                Text("屏幕: ${dm.widthPixels} x ${dm.heightPixels} @ ${dm.densityDpi}dpi")
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("通道健康", style = MaterialTheme.typography.titleMedium)
+                ChannelRow("AccessibilityService", a11yConnected)
+                ChannelRow("Shizuku", shizukuAlive)
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("当前前台", style = MaterialTheme.typography.titleMedium)
+                Text(latestSnapshot.packageName ?: "未知")
+                Text(latestSnapshot.activity ?: "", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(name: String, healthy: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, modifier = Modifier.weight(1f))
+        Text(
+            if (healthy) "可用" else "不可用",
+            color = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
     }
 }
