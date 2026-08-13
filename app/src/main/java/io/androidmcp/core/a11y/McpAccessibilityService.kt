@@ -19,6 +19,7 @@ class McpAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         current.value = this
+        (application as AndroidMcpApp).container.a11yController.markConnected(true)
         AppLogger.log("INFO", "A11y", "accessibility service connected")
         publishTree()
     }
@@ -80,6 +81,7 @@ class McpAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         current.value = null
+        (application as AndroidMcpApp).container.a11yController.markConnected(false)
         AppLogger.log("WARN", "A11y", "accessibility service unbound")
         return super.onUnbind(intent)
     }
