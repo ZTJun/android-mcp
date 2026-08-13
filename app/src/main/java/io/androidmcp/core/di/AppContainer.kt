@@ -4,6 +4,8 @@ import android.content.Context
 import io.androidmcp.core.a11y.AccessibilityController
 import io.androidmcp.core.a11y.ElementRegistry
 import io.androidmcp.core.mcp.McpHttpServer
+import io.androidmcp.core.router.BenchmarkRunner
+import io.androidmcp.core.router.ChannelRouter
 import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.shizuku.ShizukuManager
 
@@ -14,6 +16,9 @@ class AppContainer(context: Context) {
     val registry = ElementRegistry()
     val a11yController = AccessibilityController(registry)
     val shizuku = ShizukuManager(context.applicationContext)
+
+    val router = ChannelRouter()
+    val benchmark = BenchmarkRunner(router, settings)
 
     // M3+ 逐步填充：registry、shizuku、controllers、router、benchmark、mcp server
     // M5: val router = ChannelRouter(a11yController, shizukuController, settings)
