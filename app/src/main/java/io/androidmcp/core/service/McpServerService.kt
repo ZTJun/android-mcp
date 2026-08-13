@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 object McpServerLauncher {
@@ -43,6 +44,7 @@ class McpServerService : Service() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var collectorsStarted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -59,28 +61,33 @@ class McpServerService : Service() {
             server.start()
         }
 
-        // 配置变化（host/port/token）→ 自动重启 server
-        scope.launch {
-            combine(
-                settings.bindHost,
-                settings.serverPort,
-                settings.accessToken,
-            ) { host, port, token -> Triple(host, port, token) }
-                .collect {
-                    if (server.running.value) {
-                        AppLogger.log("INFO", "Service", "settings changed, restarting server")
-                        server.stop()
-                        server.start()
-                    }
-                }
-        }
+        if (!collectorsStarted) {
+            collectorsStarted = true
 
-        // 功能矩阵变化 → 重同步工具列表
-        scope.launch {
-            settings.featureMatrix.collect {
-                if (server.running.value) {
-                    AppLogger.log("INFO", "Service", "feature matrix changed, syncing tools")
-                    app.container.toolController.syncTools()
+            // 配置变化（host/port/token）→ 自动重启 server
+            scope.launch {
+                combine(
+                    settings.bindHost,
+                    settings.serverPort,
+                    settings.accessToken,
+                ) { host, port, token -> Triple(host, port, token) }
+                    .drop(1)
+                    .collect {
+                        if (server.running.value) {
+                            AppLogger.log("INFO", "Service", "settings changed, restarting server")
+                            server.stop()
+                            server.start()
+                        }
+                    }
+            }
+
+            // 功能矩阵变化 → 重同步工具列表
+            scope.launch {
+                settings.featureMatrix.drop(1).collect {
+                    if (server.running.value) {
+                        AppLogger.log("INFO", "Service", "feature matrix changed, syncing tools")
+                        app.container.toolController.syncTools()
+                    }
                 }
             }
         }
@@ -91,8 +98,10 @@ class McpServerService : Service() {
 
     override fun onDestroy() {
         val app = application as AndroidMcpApp
-        scope.launch { app.container.httpServer.stop() }
         scope.cancel()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            app.container.httpServer.stop()
+        }
         super.onDestroy()
     }
 
