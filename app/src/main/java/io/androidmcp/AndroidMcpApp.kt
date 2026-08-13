@@ -2,15 +2,45 @@ package io.androidmcp
 
 import android.app.Application
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.log.AppLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AndroidMcpApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate() {
         super.onCreate()
         instance = this
         container = AppContainer(this)
+        appScope.launch {
+            try {
+                container.settings.ensureToken()
+            } catch (e: Exception) {
+                AppLogger.log("WARN", "Startup", "ensureToken failed: ${e.message}")
+            }
+            // 等待双通道就绪（最长 30s），若尚未测过基准则自动测试
+            val bothReady = withTimeoutOrNull(30_000) {
+                while (!(container.a11yController.connected.value && container.shizuku.pingBinder())) {
+                    delay(500)
+                }
+                true
+            }
+            if (bothReady == true && container.settings.benchmarkResults.first().isEmpty()) {
+                AppLogger.log("INFO", "Startup", "running initial benchmark")
+                container.benchmark.run()
+            } else if (bothReady != true) {
+                AppLogger.log("INFO", "Startup", "channels not ready, skip auto benchmark")
+            }
+        }
     }
 
     companion object {
