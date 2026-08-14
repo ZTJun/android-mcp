@@ -112,6 +112,8 @@ def swipe(x1, y1, x2, y2, d=300, note=""):
 
 
 def init_session():
+    if os.path.exists(SESS):
+        os.remove(SESS)  # 必须先清除旧会话，否则 initialize 会带过期 header
     rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "android-mcp-cli", "version": "1.0"}}, quiet=True)
     rpc("notifications/initialized", quiet=True)
     print("session ready")
