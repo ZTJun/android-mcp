@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -70,13 +71,13 @@ class McpServerService : Service() {
         if (!collectorsStarted) {
             collectorsStarted = true
 
-            // 配置变化（host/port/token）→ 自动重启 server
+            // 配置变化（host/port）→ 自动重启 server；token 变更走热更新，不重启
             scope.launch {
                 combine(
                     settings.bindHost,
                     settings.serverPort,
-                    settings.accessToken,
-                ) { host, port, token -> Triple(host, port, token) }
+                ) { host, port -> Pair(host, port) }
+                    .distinctUntilChanged()
                     .drop(1)
                     .collect {
                         if (server.running.value) {

@@ -18,9 +18,14 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class McpHttpServer(
     private val toolController: McpToolController,
@@ -32,11 +37,16 @@ class McpHttpServer(
 
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
+    @Volatile
+    private var currentToken: String = ""
+    private val scope = CoroutineScope(SupervisorJob())
+    private var tokenCollector: Job? = null
+
     suspend fun start() {
         stop()
         val host = settings.bindHost.first()
         val port = settings.serverPort.first()
-        val token = settings.ensureToken()
+        currentToken = settings.ensureToken()
 
         toolController.syncTools()
 
@@ -44,7 +54,7 @@ class McpHttpServer(
             intercept(ApplicationCallPipeline.Setup) {
                 if (call.request.path() == "/mcp" &&
                     call.request.httpMethod != HttpMethod.Options &&
-                    !authorized(call.request.header(HttpHeaders.Authorization), token)
+                    !authorized(call.request.header(HttpHeaders.Authorization), currentToken)
                 ) {
                     call.respond(HttpStatusCode.Unauthorized, """{"error":"unauthorized"}""")
                 }
@@ -72,9 +82,16 @@ class McpHttpServer(
         engine?.start(wait = false)
         _running.value = true
         AppLogger.log("INFO", "Http", "MCP server listening on $host:$port")
+
+        tokenCollector?.cancel()
+        tokenCollector = scope.launch {
+            settings.accessToken.collect { currentToken = it }
+        }
     }
 
     suspend fun stop() {
+        tokenCollector?.cancel()
+        tokenCollector = null
         engine?.stop(100, 500)
         engine = null
         if (_running.value) {

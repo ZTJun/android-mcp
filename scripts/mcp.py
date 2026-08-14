@@ -10,7 +10,8 @@
 
 会话语义：
   - initialize → 从响应头 Mcp-Session-Id 保存会话
-  - 后续请求带 Mcp-Session-Id；会话 TTL ~10min 过期后自动重建
+  - 后续请求带 Mcp-Session-Id；会话在服务重启前持续有效，收到
+    Session not found 会自动重建会话并重试一次（不无限重试）
   - notifications/initialized 无响应体（属正常）
 
 使用示例：
@@ -72,7 +73,7 @@ def _post(payload):
     return json.loads(data) if data else None
 
 
-def rpc(method, params=None, note=None, quiet=False):
+def rpc(method, params=None, note=None, quiet=False, _retried=False):
     payload = {"jsonrpc": "2.0", "id": int(time.time() * 1000) % 100000, "method": method}
     if method == "notifications/initialized":
         payload.pop("id")
@@ -87,6 +88,10 @@ def rpc(method, params=None, note=None, quiet=False):
         return text
     if r is None:
         return None  # 通知类无响应体
+    err = str(r.get("error", {}).get("message", ""))
+    if not _retried and ("Session not found" in err or "No valid session ID" in err):
+        init_session(_retried=True)
+        return rpc(method, params, note, quiet, _retried=True)
     print(f"[{method}] ERR: {json.dumps(r, ensure_ascii=False)[:500]}")
     return None
 
@@ -111,11 +116,11 @@ def swipe(x1, y1, x2, y2, d=300, note=""):
     return call_tool("swipe", {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "durationMs": d}, note)
 
 
-def init_session():
+def init_session(_retried=False):
     if os.path.exists(SESS):
         os.remove(SESS)  # 必须先清除旧会话，否则 initialize 会带过期 header
-    rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "android-mcp-cli", "version": "1.0"}}, quiet=True)
-    rpc("notifications/initialized", quiet=True)
+    rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "android-mcp-cli", "version": "1.0"}}, quiet=True, _retried=_retried)
+    rpc("notifications/initialized", quiet=True, _retried=_retried)
     print("session ready")
 
 

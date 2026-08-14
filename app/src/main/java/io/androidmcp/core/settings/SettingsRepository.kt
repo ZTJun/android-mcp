@@ -13,6 +13,7 @@ import io.androidmcp.core.router.toBenchmark
 import io.androidmcp.core.router.toCodec
 import io.androidmcp.core.router.toMatrix
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -37,14 +38,14 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         context.dataStore.data.map { it[Keys.TOKEN] ?: "" }
 
     val bindHost: Flow<String> =
-        context.dataStore.data.map { it[Keys.BIND_HOST] ?: "127.0.0.1" }
+        context.dataStore.data.map { it[Keys.BIND_HOST] ?: "127.0.0.1" }.distinctUntilChanged()
 
     val serverPort: Flow<Int> =
-        context.dataStore.data.map { it[Keys.PORT] ?: 8080 }
+        context.dataStore.data.map { it[Keys.PORT] ?: 8080 }.distinctUntilChanged()
 
     /** server 期望开关状态（持久化；进程被杀后据此恢复或保持停止） */
     val serverEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.SERVER_ENABLED] ?: false }
+        context.dataStore.data.map { it[Keys.SERVER_ENABLED] ?: false }.distinctUntilChanged()
 
     val featureMatrix: Flow<Map<Operation, Set<Channel>>> =
         context.dataStore.data.map { prefs ->
