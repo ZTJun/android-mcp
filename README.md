@@ -124,7 +124,8 @@ press_key home → tap 设置 → tap 应用 → tap 查看所有应用
 
 - 局域网 HTTP 无 TLS：token 可被同网段嗅探（v1.1 计划自签 HTTPS/隧道）
 - 并发 shizuku 调用互相冲突（UiAutomation 单例）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- 进程被杀后 server 不自动恢复；MCP 会话 TTL ~10min
+- 进程被杀后 server 自动恢复（期望开关状态持久化；force-stop 后重开 App 自动拉起）；MCP 会话无 TTL，但 server 重启（host/port 变更、进程重启）后旧会话失效，客户端会自动重建 initialize
+- a11y 服务被 OEM 杀掉后：App 发通知 + Device Tab 横幅引导重新开启
 - 网络抓包需 root/VpnService（未实现）
 - Shizuku 每次重启手机需重新启动（无线调试方式）
 

@@ -61,7 +61,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 8. **前台服务**：onDestroy 用独立 scope 停 server（先 cancel 再 launch 会丢失停止）；配置收集器加 `.drop(1)` 防首启冗余重启；`collectorsStarted` 防 START_STICKY 重复收集器
 9. **Manifest 类名一致性**：`McpServerService` 必须是 Service 子类（launcher object 叫 `McpServerLauncher`）；`AndroidMcpApp.instance` companion 供非 Context 环境（ToolDefinitions/DeviceStateBuilder）访问 container（`ActivityThread.currentApplication()` 是 @hide 不可用）
 10. **Compose 约定**：BOM 2024.12.01 无 `collectAsState()` 无参重载（plain Flow 必须 `collectAsState(initial = ...)`）；material-icons-extended 需显式依赖；LazyColumn 键必须唯一（AppLogger.Entry.seq）
-11. **MCP 客户端行为**（对任何客户端生效）：会话 TTL ~10min，过期报 "Session not found" 后重建 initialize；通知类（notifications/initialized）无响应体属正常；响应可能是 SSE 或纯 JSON 双格式
+11. **MCP 客户端行为**（对任何客户端生效）：会话无 TTL；server（engine/进程）重启后旧会话全部失效报 "Session not found"；token 变更已不重启 server（热更新）；客户端须在收到 "Session not found" 后自动重建 initialize；通知类（notifications/initialized）无响应体属正常；响应可能是 SSE 或纯 JSON 双格式
 12. **Shizuku 命令执行走持久 shell**：`ShizukuManager` 复用单个长活 `sh` 进程（ShellMarkerProtocol 标记协议 + shellLock 串行化，超时/daemon 重启自动重建）。**勿改回每命令一次 `Shizuku.newProcess`**：ShizukuRemoteProcess 把每个进程对象放进静态 CACHE，短命进程 binderDied 不触发，每调用永久泄漏 ~1 个 binder proxy + 1 个 death recipient（长跑内存增长的根因，已实测验证）；`alive()` 在 daemon 死后会 NPE（remote 被置 null），须 runCatching 包裹
 
 ## 可参考 Repo
@@ -79,9 +79,9 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 ## 已知限制与下一步（v1.1 候选）
 
 - **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；绑定地址编辑 UI 与二维码 token 传参待实现
-- **可观测性**：Server Tab 补 SDK 会话数/连接数（SDK 按空闲淘汰会话但无可见性），顺手加会话 TTL 配置项
+- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置
 - **体验**：日志页激活时 MCP 操作 360ms vs 245ms（AppLogger 每次 log 复制 2000 项 + LogsScreen 全量重组）→ 环形缓冲 + 增量更新；a11y 截图 <333ms 间隔必失败 code=3 → 高频截图被迫走 shizuku，可加截图节流/结果缓存；基准测试有副作用（状态栏滑动手势、音量键）；wait_for_element 最坏 2×timeout；Device Tab 通道状态在 a11y 崩溃后可能滞后
 - **并发**：shizuku 命令串行化已随持久 shell 天然解决（shellLock）；剩 UiAutomation 单例提示；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- **健壮性**：进程被杀自动恢复已实现（server 期望开关状态持久化于 DataStore：系统杀进程 → FGS sticky 重启按状态恢复；force-stop/OEM 杀 → 重开 App 自动拉起）；剩 MCP 会话 TTL ~10min 无心跳；a11y 服务被 OEM 杀后无重引导
+- **健壮性**：进程被杀自动恢复、token 变更热更新（不重启 server）、a11y 断连引导（通知 + Device Tab 横幅深链）均已实现；剩 MCP 会话随 server 重启失效（host/port 变更、进程重启；客户端需自动重建）
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
 - **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收；per-call newProcess binder 泄漏已修复）
