@@ -78,9 +78,10 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 
 ## 已知限制与下一步（v1.1 候选）
 
-- **安全**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；绑定地址编辑 UI 与二维码 token 传参待实现
-- **并发**：shizuku 操作需 Mutex 串行化（UiAutomation 单例）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
+- **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；绑定地址编辑 UI 与二维码 token 传参待实现
+- **可观测性**：Server Tab 补 SDK 会话数/连接数（SDK 按空闲淘汰会话但无可见性），顺手加会话 TTL 配置项
+- **体验**：日志页激活时 MCP 操作 360ms vs 245ms（AppLogger 每次 log 复制 2000 项 + LogsScreen 全量重组）→ 环形缓冲 + 增量更新；a11y 截图 <333ms 间隔必失败 code=3 → 高频截图被迫走 shizuku，可加截图节流/结果缓存；基准测试有副作用（状态栏滑动手势、音量键）；wait_for_element 最坏 2×timeout；Device Tab 通道状态在 a11y 崩溃后可能滞后
+- **并发**：shizuku 命令串行化已随持久 shell 天然解决（shellLock）；剩 UiAutomation 单例提示；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
 - **健壮性**：进程被杀后 server 不自动恢复；MCP 会话 TTL ~10min 无心跳；a11y 服务被 OEM 杀后无重引导
-- **体验**：基准测试有副作用（状态栏滑动手势、音量键）；wait_for_element 最坏 2×timeout；Device Tab 通道状态在 a11y 崩溃后可能滞后
-- **待查**：截图位图/日志重组/a11y 树重建均为瞬时垃圾（实测 GC 可回收）；长跑内存增长根因（per-call newProcess binder 泄漏）已修复
-- **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit、Server Tab 连接数
+- **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
+- **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收；per-call newProcess binder 泄漏已修复）
