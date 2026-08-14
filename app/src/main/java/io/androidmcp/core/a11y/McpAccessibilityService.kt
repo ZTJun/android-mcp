@@ -1,10 +1,17 @@
 package io.androidmcp.core.a11y
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.graphics.Rect
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import io.androidmcp.AndroidMcpApp
+import io.androidmcp.R
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.model.Bounds
 import io.androidmcp.core.model.ScreenInfo
@@ -13,13 +20,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class McpAccessibilityService : AccessibilityService() {
 
     companion object {
+        private const val CHANNEL_ID = "a11y_status"
+        private const val NOTIF_ID = 1002
         val current = MutableStateFlow<McpAccessibilityService?>(null)
+    }
+
+    private var wasConnected = false
+
+    override fun onCreate() {
+        super.onCreate()
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "辅助功能状态",
+            NotificationManager.IMPORTANCE_LOW,
+        )
+        manager.createNotificationChannel(channel)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        wasConnected = true
         current.value = this
         (application as AndroidMcpApp).container.a11yController.markConnected(true)
+        getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
         AppLogger.log("INFO", "A11y", "accessibility service connected")
         publishTree()
     }
@@ -79,11 +103,38 @@ class McpAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
     }
 
-    override fun onUnbind(intent: android.content.Intent?): Boolean {
+    override fun onUnbind(intent: Intent?): Boolean {
+        val was = wasConnected
+        wasConnected = false
         current.value = null
         (application as AndroidMcpApp).container.a11yController.markConnected(false)
         AppLogger.log("WARN", "A11y", "accessibility service unbound")
+        if (was && A11yGuidance.shouldGuide(
+                enabledServicesRaw = Settings.Secure.getString(
+                    contentResolver,
+                    "enabled_accessibility_services",
+                ),
+                accessibilityEnabled = Settings.Secure.getInt(contentResolver, "accessibility_enabled", 0) == 1,
+                connected = false,
+                componentName = "$packageName/${javaClass.name}",
+            )) {
+            showDisconnectedNotification()
+        }
         return super.onUnbind(intent)
+    }
+
+    private fun showDisconnectedNotification() {
+        val settingsIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(this, 0, settingsIntent, PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_mcp)
+            .setContentTitle("辅助功能已断开")
+            .setContentText("点击重新开启")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification)
     }
 
     override fun onDestroy() {

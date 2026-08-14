@@ -1,6 +1,10 @@
 package io.androidmcp.ui.device
 
+import android.content.ComponentName
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,15 +15,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.androidmcp.core.a11y.A11yGuidance
+import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
 
 @Composable
@@ -48,6 +56,38 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("通道健康", style = MaterialTheme.typography.titleMedium)
                 ChannelRow("AccessibilityService", a11yConnected)
+                val a11yGuidance = remember(a11yConnected) {
+                    A11yGuidance.shouldGuide(
+                        enabledServicesRaw = Settings.Secure.getString(
+                            context.contentResolver,
+                            "enabled_accessibility_services",
+                        ),
+                        accessibilityEnabled = Settings.Secure.getInt(
+                            context.contentResolver,
+                            "accessibility_enabled",
+                            0,
+                        ) == 1,
+                        connected = a11yConnected,
+                        componentName = ComponentName(context, McpAccessibilityService::class.java)
+                            .flattenToString(),
+                    )
+                }
+                if (a11yGuidance) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        },
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                    ) {
+                        Text(
+                            "辅助功能已断开（系统仍显示已开启），点击重新开启",
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
                 ChannelRow("Shizuku", shizukuAlive)
                 if (shizukuAlive && !shizukuPermission) {
                     Button(onClick = { app.shizuku.requestPermission() }) { Text("请求 Shizuku 授权") }
