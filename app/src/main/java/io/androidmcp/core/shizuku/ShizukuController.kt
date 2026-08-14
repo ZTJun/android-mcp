@@ -14,7 +14,7 @@ class ShizukuController(
     override suspend fun snapshot(): Snapshot = withContext(Dispatchers.IO) {
         val dump = shizuku.runShell("uiautomator dump /data/local/tmp/android_mcp_ui.xml && cat /data/local/tmp/android_mcp_ui.xml")
         if (dump.exitCode != 0) {
-            throw IllegalStateException("uiautomator dump 失败: ${dump.error.ifBlank { dump.output }}")
+            throw IllegalStateException("uiautomator dump 失败: ${dump.output.trim().take(500)}")
         }
         val xml = dump.output
         val root = UiautomatorParser.parse(xml)
@@ -81,7 +81,8 @@ class ShizukuController(
     private fun runChecked(command: String) {
         val result = shizuku.runShell(command)
         if (result.exitCode != 0) {
-            throw IllegalStateException("命令失败(${result.exitCode}): $command\n${result.error}")
+            val detail = result.output.trim().take(500)
+            throw IllegalStateException("命令失败(${result.exitCode}): $command\n$detail")
         }
     }
 }

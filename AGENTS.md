@@ -62,6 +62,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 9. **Manifest 类名一致性**：`McpServerService` 必须是 Service 子类（launcher object 叫 `McpServerLauncher`）；`AndroidMcpApp.instance` companion 供非 Context 环境（ToolDefinitions/DeviceStateBuilder）访问 container（`ActivityThread.currentApplication()` 是 @hide 不可用）
 10. **Compose 约定**：BOM 2024.12.01 无 `collectAsState()` 无参重载（plain Flow 必须 `collectAsState(initial = ...)`）；material-icons-extended 需显式依赖；LazyColumn 键必须唯一（AppLogger.Entry.seq）
 11. **MCP 客户端行为**（对任何客户端生效）：会话 TTL ~10min，过期报 "Session not found" 后重建 initialize；通知类（notifications/initialized）无响应体属正常；响应可能是 SSE 或纯 JSON 双格式
+12. **Shizuku 命令执行走持久 shell**：`ShizukuManager` 复用单个长活 `sh` 进程（ShellMarkerProtocol 标记协议 + shellLock 串行化，超时/daemon 重启自动重建）。**勿改回每命令一次 `Shizuku.newProcess`**：ShizukuRemoteProcess 把每个进程对象放进静态 CACHE，短命进程 binderDied 不触发，每调用永久泄漏 ~1 个 binder proxy + 1 个 death recipient（长跑内存增长的根因，已实测验证）；`alive()` 在 daemon 死后会 NPE（remote 被置 null），须 runCatching 包裹
 
 ## 可参考 Repo
 
@@ -81,5 +82,5 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - **并发**：shizuku 操作需 Mutex 串行化（UiAutomation 单例）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
 - **健壮性**：进程被杀后 server 不自动恢复；MCP 会话 TTL ~10min 无心跳；a11y 服务被 OEM 杀后无重引导
 - **体验**：基准测试有副作用（状态栏滑动手势、音量键）；wait_for_element 最坏 2×timeout；Device Tab 通道状态在 a11y 崩溃后可能滞后
-- **待查**：长跑内存轻微增长（嫌疑：截图位图未释放、日志 UI 全量重组、a11y 树重建瞬时垃圾）
+- **待查**：截图位图/日志重组/a11y 树重建均为瞬时垃圾（实测 GC 可回收）；长跑内存增长根因（per-call newProcess binder 泄漏）已修复
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit、Server Tab 连接数
