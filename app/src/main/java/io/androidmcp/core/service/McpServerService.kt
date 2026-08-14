@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 object McpServerLauncher {
@@ -58,7 +59,12 @@ class McpServerService : Service() {
         val settings = app.container.settings
 
         scope.launch {
-            server.start()
+            if (settings.serverEnabled.first()) {
+                server.start()
+            } else {
+                // 期望状态为关（例如进程被杀前刚关闭开关）：不启动并终止服务
+                stopSelf()
+            }
         }
 
         if (!collectorsStarted) {

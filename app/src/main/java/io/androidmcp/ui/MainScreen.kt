@@ -13,17 +13,21 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.service.McpServerLauncher
 import io.androidmcp.ui.about.AboutScreen
 import io.androidmcp.ui.device.DeviceScreen
 import io.androidmcp.ui.features.FeaturesScreen
 import io.androidmcp.ui.logs.LogsScreen
 import io.androidmcp.ui.server.ServerScreen
+import kotlinx.coroutines.flow.first
 
 private data class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -38,6 +42,15 @@ private val tabs = listOf(
 @Composable
 fun MainScreen(app: AppContainer) {
     var selected by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+
+    // force-stop/OEM 划掉杀后重开 App：期望状态为开且 server 未运行 → 自动拉起
+    LaunchedEffect(Unit) {
+        if (app.settings.serverEnabled.first() && !app.httpServer.running.value) {
+            McpServerLauncher.start(context)
+        }
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar {

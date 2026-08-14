@@ -48,10 +48,13 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     Switch(
                         checked = running,
                         onCheckedChange = { want ->
-                            if (want) {
-                                McpServerLauncher.start(context)
-                            } else {
-                                McpServerLauncher.stop(context)
+                            scope.launch {
+                                app.settings.setServerEnabled(want)
+                                if (want) {
+                                    McpServerLauncher.start(context)
+                                } else {
+                                    McpServerLauncher.stop(context)
+                                }
                             }
                         },
                     )
