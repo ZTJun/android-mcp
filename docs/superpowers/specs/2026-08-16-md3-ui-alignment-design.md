@@ -29,8 +29,14 @@
 | 项 | 现值 | 目标值 | 理由 |
 |---|---|---|---|
 | composeBom | 2024.12.01 | **2025.08.01** | compose 1.8.3；compileSdk 35/AGP 8.7.3/Gradle 8.10.2 全兼容 |
-| material3 | BOM 映射 1.3.1 | **显式 1.4.0** | Expressive 前最后 stable；官方 FilledCard/InlineAlert |
+| material3 | BOM 映射 1.3.1 | **显式 1.4.0** | Expressive 前最后 stable；bug 修复与新 API |
 | material-icons-core | 1.7.8 | **移除依赖** | 全图标转 outlined 后无引用；APK 再瘦身 |
+
+**API 实证（material3-1.4.0 AAR 反查，2026-08-16）**：
+- **FilledCard 组件不存在**（1.5.0 才有，仅 token 类 FilledCardTokens 存在）→ **保留自封装 FilledCard.kt**，容器色从 surfaceVariant 对齐官方 token **SurfaceContainerHighest**
+- **InlineAlert 组件不存在**（1.5.0 才有）→ A1 改用 Surface(errorContainer) 内联提示条
+- `CardDefaults.filledCardColors` 不存在 → 自封装继续用 `CardDefaults.cardColors`
+- SegmentedButton（SingleChoiceSegmentedButtonRowScope + itemShape）✓ 兼容；LinearProgressIndicator ✓（7 重载）；CenterAlignedTopAppBar ✓
 
 风险：material3 1.4.0 个别 API deprecation/破坏（SegmentedButton 等）→ 编译验证就地处理。
 约束：改 `libs.versions.toml` 后必须全量 clean 构建（AGENTS.md 铁律）。
@@ -41,7 +47,7 @@
 
 | # | 位置 | 现状 | 修改 |
 |---|---|---|---|
-| A1 | DeviceScreen | a11y 断连提示 = errorContainer FilledCard **嵌套**在通道健康卡内 | 官方 **InlineAlert**（errorContainer 配色，行式，clickable 深链系统设置） |
+| A1 | DeviceScreen | a11y 断连提示 = errorContainer FilledCard **嵌套**在通道健康卡内 | **Surface(errorContainer, shapes.medium, clickable) 内联提示条**（material3 1.4.0 无 InlineAlert，1.5.0 才有；Surface 自绘符合 M3 内联提示语义，替代嵌套卡） |
 | A2 | FeaturesScreen 功能矩阵 | 每操作一张 FilledCard（9 张） | 无卡列表行：表头（功能/a11y/shizuku，labelLarge + 固定列宽对齐）+ 每行（操作名 bodyLarge + 2×Checkbox）+ 行间 8dp 间距 |
 | A3 | LogsScreen | 裸 `Row(Text+Switch)` 自动刷新行 | ListItem（headline=自动刷新，supporting=「开启后：日志列表自动更新」，trailing=Row{刷新按钮+Switch}） |
 | A4 | 图标 | core filled（Settings/Info/Refresh/Lock/Build/Back/ChevronRight）与手工 outlined 混用 | 统一 **outlined**：7 个新 Material Symbols XML（剥 `android:tint` 行；Back/ChevronRight 加 `android:autoMirrored="true"` 保 RTL）；McpIcons 全走 painterResource |
