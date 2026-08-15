@@ -9,7 +9,7 @@
 
 - **基线**：Material 3 baseline，视觉快照 2024.12
 - **依赖**：material3 **1.4.0**（Expressive 大重构前最后 stable；1.5.0 为 Expressive 系列仍 alpha，不跟随，记为未来候选）
-- **composeBom**：2025.08.01（compose 1.8.3）
+- **composeBom**：2025.08.01（compose 1.9.0）
 
 ## 1. 能力边界（Compose BOM 2025.08.01 = material3 1.4.0）
 
@@ -21,7 +21,7 @@
 | Emphasized 样式 / spacing tokens | 无 | 不引入 |
 | FilledCard 组件 | material3 1.4.0 无（1.5.0 才有，AAR 实证） | 保留自封装 `ui/components/FilledCard.kt`（容器色 surfaceContainerHighest，对齐官方 FilledCardTokens） |
 | InlineAlert 组件 | material3 1.4.0 无（1.5.0 才有） | 设备页用 `Surface(errorContainer)` 内联提示条（A1） |
-| M3 Expressive（2025-05 更新） | medium/large TopAppBar 与 segmented button "不再推荐" | 本项目不用这两个组件；SegmentedButton 仅用于单选分段（功能页监听地址、节拍器调试页日志策略）；Expressive list（2025-12 起对新设计的推荐）在 material3 1.4.0 不可用，继续 baseline list 合规 |
+| M3 Expressive（2025-05 更新） | medium/large TopAppBar 与 segmented button "不再推荐" | 本项目不用 medium/large TopAppBar；SegmentedButton 不用于导航，仅用于单选分段（功能页监听地址、节拍器调试页日志策略）；Expressive list（2025-12 起对新设计的推荐）在 material3 1.4.0 不可用，继续 baseline list 合规 |
 
 ## 2. 方案选型
 
@@ -143,7 +143,7 @@ val scheme = when {
 - **Card 三变体**：Elevated（主视觉、阴影分离）、Filled（subtle、分组卡片）、Outlined（边界强调）。同一屏幕内卡片集合统一一种变体（coplanar），不混用；"能用 spacing/标题/divider 表达时不要硬塞卡片"（日志页服务开关行/普通控件行）
 - **按钮层级**（高→低）：Filled（每页理想 1 个主动作）→ FilledTonal（次级强调）→ Outlined（与 Filled 搭配的中强调/破坏性但可点）→ Text（最低优先级）。AppBar 不堆按钮（≤1 action，其余进内容区）
 - **选择控件语义**：Switch = 立即生效的设置项（配行内说明）；Checkbox = 多选集合（父 checkbox 全选）；Radio = 单选；**SegmentedButton** = 单选分段（功能页监听地址、节拍器调试页日志策略）。行组织优先 **ListItem**（headline/supporting/leading/trailing 槽位），不自绘 Row
-- **InlineAlert（内联提示条）**：material3 1.4.0 无官方组件（1.5.0 才有）→ 用 `Surface(errorContainer)` + 图标 + 文案 实现（设备页 a11y 断连横幅），替代卡片内嵌错误块
+- **InlineAlert（内联提示条）**：material3 1.4.0 无官方组件（1.5.0 才有）→ 用 `Surface(errorContainer)` + 文案 实现（设备页 a11y 断连横幅），替代卡片内嵌错误块
 - **页面过渡动画开关**：Tab 切换默认无动画；功能页「外观」Section 开关（`uiAnimations`，默认关）开启后 MainScreen 用 `AnimatedContent` fade 160ms
 - **状态行**：Section 标题 titleMedium；列表分组用 gap 或 divider 二选一
 - **设置类页面**（来源：<https://material.io/archive/guidelines/patterns/settings.html>）：Section 标题须具体（避免「Other/其他」类）；设置说明以动词开头描述开启后效果（「开启后：…」句式）；标签用名词（忌 Set/Change/Manage 类通用动词）；分组用 gap 不用逐条 divider
