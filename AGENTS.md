@@ -9,7 +9,7 @@
 
 - **实时性优先**：AccessibilityService 通道快照 30-40ms（Shizuku uiautomator 需 ~2s）
 - **双通道互备**：AccessibilityService（实时）+ Shizuku（shell 特权），互为 fallback
-- **本地执行**：MCP server 内嵌在 APK（Ktor CIO + 官方 MCP Kotlin SDK），无需电脑
+- **本地执行**：MCP server 内嵌在 APK（Ktor Netty + 官方 MCP Kotlin SDK），无需电脑
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token，任何 MCP 客户端可接入
 
 关键文档：设计 `docs/superpowers/specs/`、实现计划 `docs/superpowers/plans/`、面向用户介绍 `README.md`。
@@ -27,7 +27,8 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
    ├─ benchmark: BenchmarkRunner（自动基准只测只读操作，串行执行，SystemClock 中位数）
    ├─ ticker: UiTicker（全局 100Hz 节拍器：订阅者按间隔注册/1s 超时取消/日志策略/metrics 供 WatchDog）
    ├─ toolController: McpToolController（Server + 动态 addTool/removeTool，内部 registeredNames 跟踪）
-   ├─ httpServer: McpHttpServer（Ktor CIO + Bearer 拦截 + CORS + mcpStreamableHttp；token 热更新，调试模式免 token/改绑定）
+   ├─ tlsCert: TlsCertManager（自签 PKCS12 证书管理 + Conscrypt provider 注入 + 指纹）
+   ├─ httpServer: McpHttpServer（Ktor Netty 双引擎：本机 plain + 局域网 TLS；Bearer 拦截 + CORS + mcpStreamableHttp；token 热更新，调试模式免 token/改绑定）
    └─ log: AppLogger（内存环形 + files/logs/latest.log 追加落盘）；LogServerService（:log 独立进程，8081 /logs?tail=N 与 /logs/stream SSE）
 ```
 
@@ -36,7 +37,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 ## 测试准则
 
 - **JVM 单测只测纯逻辑**（codec/parser/router/registry/auth/ticker），集中在 `app/src/test/`；Android 框架类（a11y/shizuku/Ktor 服务）**不引入 Robolectric**，一律靠模拟器/真机验证
-- 测试命令：`./gradlew :app:testDebugUnitTest`（73 个 JVM 单测）与 `./gradlew :app:assembleDebug`（构建）
+- 测试命令：`./gradlew :app:testDebugUnitTest`（94 个 JVM 单测）与 `./gradlew :app:assembleDebug`（构建）
 - Kotlin 的 `assert()` 在 JVM 默认禁用（静默空操作）——测试断言必须用 JUnit（`assertEquals/assertNotEquals/assertThrows/assertTrue`）
 - 新增纯逻辑模块应配套 JVM 单测；设备交互行为改动需在模拟器上回归（流程见 `.agents/AGENTS.md`）
 - 修改 `libs.versions.toml` 或构建配置后必须全量 `clean` 再构建
@@ -49,7 +50,9 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | shizuku | 13.1.0 | `Shizuku.newProcess` 自 13.1.2 起被移除；13.1.5 仅剩 AIDL 私有绕过（不可取）。**API 库可长期锁定**：daemon（服务端）可用任意 13.x 版本含 thedjchi fork，协议兼容 |
 | mcpSdk | 0.15.0 | `mcpStreamableHttp`/`Server.addTool`/`removeTool` 均为该版本 API |
 | gradle wrapper | 8.10.2 | 与 AGP 8.7.3 配套 |
-| 其他 | — | Compose BOM 2024.12.01、Ktor 3.5.2、AGP 8.7.3 |
+| conscrypt-android | 2.5.3 | Android TLS server 唯一被开源社区验证的引擎（KTOR-5065 ALPN 修复 + Netty 识别 org.conscrypt 走 ConscryptAlpnSslEngine 直缓冲路径）。必须 `insertProviderAt(..., 1)` 幂等注入 |
+| bcpkix-jdk18on（传递 bcprov/bcutil） | 1.78.1 | 仅用于构造自签证书（软件密钥）；**勿全局注册 BouncyCastleProvider**（与 Android 内置 BC 冲突），签名走 JCA 默认 provider |
+| 其他 | — | Compose BOM 2024.12.01、Ktor 3.5.2（MCP 走 Netty，日志服务仍 CIO）、AGP 8.7.3 |
 
 ## 代码注意事项（技术约定，写代码前必读）
 
@@ -70,6 +73,14 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 15. **DataStore 流必须 distinctUntilChanged**：DataStore 任何 key 写入都会重发整个 Preferences，`data.map { it[key] }` 的派生流会重放旧值——缺失 distinct 会导致"改无关配置也重启 server/重注册 11 个工具"
 16. **列表类 Compose UI 加 `semantics(mergeDescendants = true)`**：a11y 开启时逐节点语义查询会与滚动形成"查询→失效→重布局"反馈循环（perfetto 实测单帧 47 次全量重布局/977 item 重组，最坏帧 335ms；合并后 4 次/142 item、49ms）。AppLogger 的 latest.log 为**追加模式**（FileWriter append），勿改回截断（跨重启持久 + 外部追加安全）
 17. **调试模式安全**：默认关闭、默认仅本机绑定；免 token 生效条件 = 调试模式开启 且 对应端点勾选；"局域网/公共网络"在代码层同为 `::` 双栈（同时放行 IPv4/IPv6），UI 需红字警告无凭据暴露风险；调试配置变更走 server 重启（会话丢失是已知行为）
+18. **局域网 TLS 铁律**（多轮实验+社区取证结论，勿重走弯路）：
+    - **平台 Conscrypt（com.android.org.conscrypt）引擎在 Netty 管道内不可用**：握手报 `SSLHandshakeException: Read error: ... I/O error during system call, Success`；且其 `getApplicationProtocol()` 返回 null 触发 KTOR-5065 ALPN 断言。**必须打包 `org.conscrypt`**（`Security.insertProviderAt(Conscrypt.newProvider(), 1)`，幂等）
+    - **勿用 AndroidKeyStore 做 TLS server 密钥**：Ktor/Netty 的 JdkSslServerContext 会把私钥 `setKeyEntry` 拷贝进内存 BKS，AndroidKeyStore 密钥 `getEncoded()=null` → Android BC `writeUTF(null)` NPE。用软件 RSA-2048（bcpkix 自签，SAN 含 127.0.0.1/::1/localhost，10 年）+ PKCS12 存 filesDir/tls/（随机 32-hex 口令文件，勿固定口令常量）
+    - **TLS 引擎构造**：`embeddedServer(Netty, host, port)` 自带默认 HTTP 连接器，必须 `engineConfig.connectors.clear()` 再 `sslConnector(...)`，否则同端口双监听冲突；`enabledProtocols = [TLSv1.3, TLSv1.2]`；握手可观测性走 `channelPipelineConfig { pipeline.get(SslHandler)?.setHandshakeTimeout(10s) + handshakeFuture 日志 }`（Ktor 先加 ssl handler 后调用此钩子）
+    - **Netty 4.2 在 Android（无 Unsafe）`ioBuffer()` 恒 heap**（AbstractByteBufAllocator 门槛）——勿依赖 direct 缓冲假设；打包 Conscrypt 被 Netty 识别后自行桥接
+    - **query token 仅 TLS 引擎放行**（`allowQueryToken = isTls` 静态标志经模块闭包传入）；Authorization 头两引擎均有效
+    - **指纹 = 证书 SHA-256 冒号大写**（`AccessAuth.sha256Fingerprint`），是 TOFU 信任锚：Server Tab 展示 + 二维码 `?fp=` 参数；卸载重装会变（重新信任即可）
+    - 曾试过并否决：Ktor 2.x CIO（无 TLS）、BCJSSE（Android 零先例、需额外依赖）、Unpooled/Pooled allocator 与 inbound directify 复制（不解决根因）
 
 ## 可参考 Repo
 
@@ -92,10 +103,10 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - **健壮性**：进程被杀自动恢复（server 期望状态持久化）；token 变更热更新（不重启 server）；a11y 断连引导（通知 + Device Tab 横幅深链）；全局 100Hz 节拍器（订阅者超时取消/跳过记账/日志策略，WatchDog 观测点预留）
 - **体验**：日志页滑动卡顿修复（根因：a11y 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实证单帧 47 次全量重布局/977 item 重组、最坏帧 335ms；`semantics(mergeDescendants=true)` 后 4 次/142 item、49ms；日志页 MCP 操作 360ms 惩罚同时消除）；a11y 截图 380ms 节流（不再 fallback shizuku）；自动基准只测只读操作（消除状态栏/音量副作用）；wait_for_element 单一 deadline + 轮询预算兜底 + 事件流活性判定（消除最坏 2×timeout）；Device Tab 通道状态 2s 主动刷新；日志架构重构（latest.log 追加落盘 + :log 进程 HTTP 端点 /logs?tail=N、/logs/stream SSE + 日志页行数选择/自动刷新）
 - **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
+- **安全**：局域网 TLS（打包 Conscrypt + 自签 PKCS12，默认开、可关退回明文）＋ Server Tab 证书指纹展示 + 二维码 token 传参（`?token=` 仅 TLS 放行）+ `scripts/mcp.py` 支持 https/指纹 pinning/URL token
 
 ### 剩余目标（v1.1 候选）
 
-- **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；二维码 token 传参待实现
 - **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
 - **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）

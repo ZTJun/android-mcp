@@ -12,7 +12,8 @@
 
 - **实时优先**：UI 快照走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
 - **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback；启动时自动基准选出每操作的最快通道（只压测只读操作，无副作用）
-- **本地执行**：MCP server 内嵌在 APK 里（Ktor CIO + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
+- **本地执行**：MCP server 内嵌在 APK 里（Ktor Netty + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
+- **局域网 TLS**：局域网绑定下默认启用 HTTPS（设备自签证书 + SHA-256 指纹展示），token 不再明文暴露
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，Claude/opencode/Cursor/自建 agent 平台均可接入
 - **健壮性**：server 期望状态持久化（进程被杀自动恢复）；token 变更热更新不中断会话；a11y 断连自动通知引导
 - **可观测日志**：latest.log 追加落盘；独立 `:log` 进程提供 HTTP 日志端点（`:8081/logs?tail=N` 与 `/logs/stream` SSE 实时流），与 MCP 协议完全分离
@@ -28,7 +29,7 @@
 │  ┌───────────────┐   ┌──────────────────┐  │
 │  │  MCP Server   │   │ AccessibilitySrvc│  │
 │  │ (Kotlin SDK + │──▶│ ── 实时元素注册表  │  │
-│  │  Ktor CIO)    │   │ ── 事件流         │  │
+│  │  Ktor Netty)  │   │ ── 事件流         │  │
 │  └──────┬────────┘   └──────────────────┘  │
 │         │ 调用                              │
 │  ┌──────▼────────────────────────────────┐ │
@@ -59,7 +60,31 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ### 启动服务
 
-Server Tab 打开开关 → 前台服务启动，监听 `http://<host>:8080/mcp`。默认仅本机（127.0.0.1），可在设置中改为局域网绑定。
+Server Tab 打开开关 → 前台服务启动，监听 `http://<host>:8080/mcp`。默认仅本机（127.0.0.1），可在功能页调试模式中改为局域网绑定。
+
+### 局域网安全接入（TLS）
+
+局域网绑定（功能 Tab → 调试模式 → 监听地址 = 局域网/公共网络）下，**HTTPS 默认开启**：服务额外监听 `https://<手机IP>:8443/mcp`（证书为设备自签，每台设备独立生成）。
+
+Server Tab 显示接入所需的全部信息，扫码或照抄即可：
+
+- **地址**：`https://<手机IP>:8443/mcp`
+- **证书指纹**：SHA-256（冒号分隔大写）——自签证书的**信任锚点**，客户端首次连接前人工核对
+- **二维码**：内含完整接入串 `https://<ip>:8443/mcp?token=<token>&fp=<指纹>`（token 经 URL 传参仅在 HTTPS 连接下被接受；明文 HTTP 会拒绝 URL 内 token）
+
+客户端信任（任选其一）：
+
+```bash
+# 用 App 显示的指纹严格校验（推荐；冒号/大小写可忽略）
+MCP_FP="AA:BB:CC:..." MCP_URL=https://<ip>:8443/mcp python3 scripts/mcp.py
+
+# 跳过校验（仅调试；指纹未核对 = 可能被中间人攻击）
+MCP_INSECURE=1 MCP_URL=https://<ip>:8443/mcp python3 scripts/mcp.py
+```
+
+token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>` URL 参数仅在 HTTPS 下可用。
+
+> 在功能 Tab 调试模式中可关闭「局域网 HTTPS（自签证书）」退回明文 HTTP——App 会红字警告 token 可被嗅探，仅建议在完全信任的网络内临时使用。
 
 ## MCP 工具
 
@@ -92,7 +117,7 @@ Server Tab 打开开关 → 前台服务启动，监听 `http://<host>:8080/mcp`
 }
 ```
 
-**通用**（任何 MCP 客户端）：URL `http://<host>:8080/mcp`，HTTP header `Authorization: Bearer <token>`。
+**通用**（任何 MCP 客户端）：URL `http://<host>:8080/mcp`（本机）或 `https://<ip>:8443/mcp`（局域网，见上文 TLS 说明），HTTP header `Authorization: Bearer <token>`。
 
 **快速命令行**（开发调试用，见 `scripts/`）：
 
@@ -117,7 +142,7 @@ press_key home → tap 设置 → tap 应用 → tap 查看所有应用
 ## 开发
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 73 个 JVM 单测（router/parser/codec/auth/ticker）
+./gradlew :app:testDebugUnitTest    # 94 个 JVM 单测（router/parser/codec/auth/ticker/tls）
 ./gradlew :app:assembleDebug
 ```
 
@@ -125,7 +150,7 @@ press_key home → tap 设置 → tap 应用 → tap 查看所有应用
 
 ## 已知限制
 
-- 局域网 HTTP 无 TLS：token 可被同网段嗅探（v1.1 计划自签 HTTPS/隧道）
+- 局域网 TLS 为设备自签证书：客户端须按指纹做首次信任（TOFU）；证书随卸载重装重新生成，指纹会变化
 - MCP 会话无 TTL，但 server 重启（监听地址变更、进程重启）后旧会话失效，客户端会自动重建 initialize
 - 网络抓包需 root/VpnService（未实现）
 - Shizuku 每次重启手机需重新启动（无线调试方式）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
