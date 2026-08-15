@@ -91,6 +91,7 @@ FilterChip（筛选语义，单选视图选项不合适且无说明）→ **Radi
 ### B 类（选定/跳过）
 
 - **做（可配置）**：页面切换过渡动画——**外观设置新增「界面过渡动画」开关（默认关闭）**；开启时 MainScreen 内容切换走 AnimatedContent fade 160ms，关闭时直接切换（保持现状行为）
+- **做（系统一致性例外，用户决策）**：**Switch thumb 内显示对号（开）/叉号（关）**——用户观察的系统开关样式。material3 1.4.0 的 Switch 无内置图标（实证 API：`Switch(..., thumbContent, ...)` + `SwitchDefaults.getIconSize()`=16dp），用 `thumbContent` 自绘：checked → check 图标（tint onPrimary）、unchecked → close 图标（tint onSurfaceVariant）。自封装 `ui/components/M3Switch.kt` 一处定义，全局 9 处 Switch 调用替换。**此例外仅覆盖 Switch thumb 图标视觉，不改变其余 baseline 锚定**
 - **跳过（写入决策记录）**：TopAppBar 滚动收缩（顶层页面少、收益低）；功能矩阵全选父 checkbox（UI-GUIDELINES 标"可选"，范围克制不引入）
 
 ## 4. 文档更新
