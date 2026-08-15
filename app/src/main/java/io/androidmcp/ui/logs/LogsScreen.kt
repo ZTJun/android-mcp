@@ -4,20 +4,24 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +49,7 @@ import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
+import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -83,7 +88,7 @@ fun LogsScreen(
         else -> lineChoice.toIntOrNull() ?: 100
     }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         if (app.settings.logServerEnabled.first()) {
@@ -116,20 +121,18 @@ fun LogsScreen(
         onDispose { registration?.close() }
     }
 
-    Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("日志服务", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (logServerOn) "运行中（127.0.0.1:8081）" else "已停止",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (logServerOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    )
-                }
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 服务开关行（不用卡片）
+        ListItem(
+            headlineContent = { Text("日志服务", style = MaterialTheme.typography.titleMedium) },
+            supportingContent = {
+                Text(
+                    if (logServerOn) "运行中（127.0.0.1:8081）" else "已停止",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingContent = {
                 Switch(
                     checked = logServerOn,
                     onCheckedChange = { want ->
@@ -143,80 +146,75 @@ fun LogsScreen(
                         }
                     },
                 )
-            }
-        }
+            },
+        )
 
+        // 端点信息（服务开启时展示）
         AnimatedVisibility(logServerOn) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("端点", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "http://127.0.0.1:8081/logs?tail=100",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(
-                        "http://127.0.0.1:8081/logs/stream（SSE 实时流）",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "curl -H \"Authorization: Bearer <token>\" \"http://127.0.0.1:8081/logs?tail=100\"",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(
-                        "端口 8081 需通过 adb forward 或局域网直连访问",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("端点", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                Text(
+                    "http://127.0.0.1:8081/logs?tail=100",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Text(
+                    "http://127.0.0.1:8081/logs/stream（SSE 实时流）",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Text(
+                    "curl -H \"Authorization: Bearer <token>\" \"http://127.0.0.1:8081/logs?tail=100\"",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Text(
+                    "端口 8081 需通过 adb forward 或局域网直连访问",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        // 控件行
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    listOf("100", "500", "1000", "custom").forEach { choice ->
-                        FilterChip(
-                            selected = lineChoice == choice,
-                            onClick = { onLineChoiceChange(choice) },
-                            label = { Text(if (choice == "custom") "自定义" else choice) },
-                        )
-                    }
-                }
-                if (lineChoice == "custom") {
-                    OutlinedTextField(
-                        value = customInput,
-                        onValueChange = { input ->
-                            onCustomInputChange(input.filter { it.isDigit() }.take(4))
-                        },
-                        label = { Text("行数（1-$MAX_CUSTOM_LINES）") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                listOf("100", "500", "1000", "custom").forEach { choice ->
+                    FilterChip(
+                        selected = lineChoice == choice,
+                        onClick = { onLineChoiceChange(choice) },
+                        label = { Text(if (choice == "custom") "自定义" else choice) },
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { refreshTick++ }) { Text("刷新") }
-                    Spacer(Modifier.width(16.dp))
-                    Text("自动刷新", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (lineChoice == "custom") {
+                OutlinedTextField(
+                    value = customInput,
+                    onValueChange = { input ->
+                        onCustomInputChange(input.filter { it.isDigit() }.take(4))
+                    },
+                    label = { Text("行数（1-$MAX_CUSTOM_LINES）") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onClick = { refreshTick++ }) {
+                    Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Switch(
-                        checked = autoRefresh,
-                        onCheckedChange = { onAutoRefreshChange(it) },
-                    )
+                    Text("刷新")
                 }
+                Spacer(Modifier.width(16.dp))
+                Text("自动刷新", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.width(8.dp))
+                Switch(
+                    checked = autoRefresh,
+                    onCheckedChange = { onAutoRefreshChange(it) },
+                )
             }
         }
 
@@ -233,7 +231,7 @@ fun LogsScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .semantics(mergeDescendants = true) {},
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+                contentPadding = PaddingValues(4.dp),
             ) {
                 itemsIndexed(lines, key = { index, _ -> index }) { _, line ->
                     Text(

@@ -1,5 +1,6 @@
 package io.androidmcp.ui.features
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,13 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
+import io.androidmcp.ui.components.FilledCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -31,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.di.AppContainer
@@ -39,6 +41,7 @@ import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -55,11 +58,15 @@ private val operationLabels = mapOf(
 )
 
 @Composable
-fun FeaturesScreen(app: AppContainer, modifier: Modifier = Modifier) {
+fun FeaturesScreen(
+    app: AppContainer,
+    modifier: Modifier = Modifier,
+    showTickerDebug: Boolean = false,
+    onShowTickerDebugChange: (Boolean) -> Unit = {},
+) {
     // 功能 Tab 内状态切换子页（MainScreen 顶层 Tab 结构不动，子页切换更简单且状态自包含）
-    var showTickerDebug by rememberSaveable { mutableStateOf(false) }
     if (showTickerDebug) {
-        TickerDebugScreen(app = app, onBack = { showTickerDebug = false }, modifier = modifier)
+        TickerDebugScreen(app = app, onBack = { onShowTickerDebugChange(false) }, modifier = modifier)
         return
     }
 
@@ -69,19 +76,35 @@ fun FeaturesScreen(app: AppContainer, modifier: Modifier = Modifier) {
     var benchmarking by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // ---- 外观 ----
+        item { SectionTitle("外观") }
         item {
-            DebugCard(app = app, scope = scope, onOpenTickerDebug = { showTickerDebug = true })
+            AppearanceRow(
+                app = app,
+                scope = scope,
+            )
         }
+
+        // ---- 调试 ----
+        item { SectionTitle("调试") }
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("功能矩阵", style = MaterialTheme.typography.titleMedium)
-                    Text("勾选启用的通道实现；均不勾选则该功能不暴露为 MCP 工具。", style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            DebugSection(
+                app = app,
+                scope = scope,
+                onOpenTickerDebug = { onShowTickerDebugChange(true) },
+            )
+        }
+
+        // ---- 功能矩阵 ----
+        item { SectionTitle("功能矩阵") }
+        item {
+            Text(
+                "勾选启用的通道实现；均不勾选则该功能不暴露为 MCP 工具。",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         item {
             Row(
@@ -95,7 +118,7 @@ fun FeaturesScreen(app: AppContainer, modifier: Modifier = Modifier) {
         }
         items(Operation.entries) { op ->
             val enabled = matrix[op] ?: emptySet()
-            Card(Modifier.fillMaxWidth()) {
+            FilledCard(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -127,59 +150,51 @@ fun FeaturesScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        // ---- 基准测试 ----
+        item { SectionTitle("基准测试") }
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Button(
-                            enabled = !benchmarking,
-                            onClick = {
-                                scope.launch {
-                                    benchmarking = true
-                                    try {
-                                        app.benchmark.run()
-                                        AppLogger.log("INFO", "Benchmark", "benchmark completed")
-                                    } catch (e: kotlinx.coroutines.CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
-                                    } finally {
-                                        benchmarking = false
-                                    }
-                                }
-                            },
-                        ) { Text(if (benchmarking) "测试中…" else "重新测试") }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Operation.entries.forEach { op ->
-                        val byChannel = benchmark[op] ?: return@forEach
-                        if (byChannel.isEmpty()) return@forEach
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(
-                                operationLabels[op] ?: op.name,
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
-                                Modifier.padding(horizontal = 8.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
+            BenchmarkCard(
+                app = app,
+                scope = scope,
+                benchmarking = benchmarking,
+                onBenchmarkingChange = { benchmarking = it },
+            )
         }
     }
 }
 
 @Composable
-private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebug: () -> Unit) {
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
+    val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    ListItem(
+        headlineContent = { Text("动态取色") },
+        supportingContent = { Text("跟随壁纸（Android 12+）；关闭后使用基线配色") },
+        trailingContent = {
+            Switch(
+                checked = useDynamicColor,
+                onCheckedChange = { want ->
+                    scope.launch {
+                        app.settings.setUseDynamicColor(want)
+                        AppLogger.log("INFO", "Features", "dynamic color=$want")
+                    }
+                },
+            )
+        },
+    )
+}
+
+@Composable
+private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerDebug: () -> Unit) {
     val debugMode by app.settings.debugMode.collectAsStateWithLifecycle(initialValue = false)
     val noTokenMCP by app.settings.debugNoTokenMCP.collectAsStateWithLifecycle(initialValue = false)
     val noTokenLogs by app.settings.debugNoTokenLogs.collectAsStateWithLifecycle(initialValue = false)
@@ -193,10 +208,11 @@ private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebu
 
     val warnNoAuth = bindChoice != 0 && (noTokenMCP || noTokenLogs)
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("调试", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+    Column {
+        ListItem(
+            headlineContent = { Text("调试模式") },
+            supportingContent = { Text("开启后：免 token 与监听地址选项生效；配置变更会重启 MCP/日志服务（会话丢失）") },
+            trailingContent = {
                 Switch(
                     checked = debugMode,
                     onCheckedChange = { want ->
@@ -206,69 +222,82 @@ private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebu
                         }
                     },
                 )
-            }
-            Text(
-                "开启后下方选项生效；配置变更会重启 MCP/日志服务（会话丢失）。",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            },
+        )
 
-            Text("免 token", style = MaterialTheme.typography.titleSmall)
-            DebugToggleRow(
-                label = "MCP 端点",
-                enabled = debugMode,
-                checked = noTokenMCP,
-                onChange = { scope.launch { app.settings.setDebugNoTokenMCP(it) } },
-            )
-            DebugToggleRow(
-                label = "日志端点",
-                enabled = debugMode,
-                checked = noTokenLogs,
-                onChange = { scope.launch { app.settings.setDebugNoTokenLogs(it) } },
-            )
-            DebugToggleRow(label = "其他", enabled = false, checked = false, onChange = {})
-
-            Text("监听地址", style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = bindChoice == 0,
-                    onClick = {
-                        bindChoice = 0
-                        scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_LOCALHOST) }
-                    },
+        Text(
+            "免 token",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+        )
+        ListItem(
+            headlineContent = { Text("MCP 端点") },
+            supportingContent = { Text("开启后：MCP 端点免 Bearer token 验证") },
+            trailingContent = {
+                Switch(
+                    checked = noTokenMCP,
                     enabled = debugMode,
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                ) { Text("仅本地") }
-                SegmentedButton(
-                    selected = bindChoice == 1,
-                    onClick = {
-                        bindChoice = 1
-                        scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
-                    },
-                    enabled = debugMode,
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                ) { Text("局域网") }
-                SegmentedButton(
-                    selected = bindChoice == 2,
-                    onClick = {
-                        bindChoice = 2
-                        scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
-                    },
-                    enabled = debugMode,
-                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                ) { Text("公共网络") }
-            }
-            Text(
-                "公共网络（危险）：服务暴露到公网；局域网/公共网络均绑定双栈 ::（IPv4+IPv6）。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "局域网 HTTPS（自签证书）",
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
+                    onCheckedChange = { scope.launch { app.settings.setDebugNoTokenMCP(it) } },
                 )
+            },
+        )
+        ListItem(
+            headlineContent = { Text("日志端点") },
+            supportingContent = { Text("开启后：日志端点免 Bearer token 验证") },
+            trailingContent = {
+                Switch(
+                    checked = noTokenLogs,
+                    enabled = debugMode,
+                    onCheckedChange = { scope.launch { app.settings.setDebugNoTokenLogs(it) } },
+                )
+            },
+        )
+
+        Text(
+            "监听地址",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SegmentedButton(
+                selected = bindChoice == 0,
+                onClick = {
+                    bindChoice = 0
+                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_LOCALHOST) }
+                },
+                enabled = debugMode,
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+            ) { Text("仅本地") }
+            SegmentedButton(
+                selected = bindChoice == 1,
+                onClick = {
+                    bindChoice = 1
+                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
+                },
+                enabled = debugMode,
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+            ) { Text("局域网") }
+            SegmentedButton(
+                selected = bindChoice == 2,
+                onClick = {
+                    bindChoice = 2
+                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
+                },
+                enabled = debugMode,
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+            ) { Text("公共网络") }
+        }
+        Text(
+            "公共网络（危险）：服务暴露到公网；局域网/公共网络均绑定双栈 ::（IPv4+IPv6）。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        ListItem(
+            headlineContent = { Text("局域网 HTTPS（自签证书）") },
+            supportingContent = { Text("开启后：局域网服务走 TLS（自签证书，指纹见 Server Tab）；关闭则退回明文 HTTP") },
+            trailingContent = {
                 Switch(
                     checked = lanTls,
                     enabled = debugMode && bindChoice != 0,
@@ -279,48 +308,108 @@ private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebu
                         }
                     },
                 )
-            }
+            },
+        )
+
+        if (bindChoice != 0 && !lanTls) {
             Text(
-                "开启后局域网服务走 TLS（自签证书，指纹见 Server Tab）；关闭则退回明文 HTTP。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "局域网 HTTP 明文：token 可被嗅探",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-
-            if (bindChoice != 0 && !lanTls) {
-                Text(
-                    "局域网 HTTP 明文：token 可被嗅探",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            if (warnNoAuth) {
-                Text(
-                    "局域网内任何设备可无凭据访问",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            FilledTonalButton(onClick = onOpenTickerDebug) { Text("节拍器调试") }
         }
+
+        if (warnNoAuth) {
+            Text(
+                "局域网内任何设备可无凭据访问",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+
+        ListItem(
+            modifier = Modifier.clickable(onClick = onOpenTickerDebug),
+            headlineContent = { Text("节拍器调试") },
+            supportingContent = { Text("订阅者间隔/打印策略/metrics 实时查看与调参") },
+            leadingContent = {
+                Icon(
+                    McpIcons.Build,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingContent = {
+                Icon(
+                    McpIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
     }
 }
 
 @Composable
-private fun DebugToggleRow(
-    label: String,
-    enabled: Boolean,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
+private fun BenchmarkCard(
+    app: AppContainer,
+    scope: CoroutineScope,
+    benchmarking: Boolean,
+    onBenchmarkingChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, enabled = enabled, onCheckedChange = onChange)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
+    FilledCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    McpIcons.Speed,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Button(
+                    enabled = !benchmarking,
+                    onClick = {
+                        scope.launch {
+                            onBenchmarkingChange(true)
+                            try {
+                                app.benchmark.run()
+                                AppLogger.log("INFO", "Benchmark", "benchmark completed")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
+                            } finally {
+                                onBenchmarkingChange(false)
+                            }
+                        }
+                    },
+                ) { Text(if (benchmarking) "测试中…" else "重新测试") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Operation.entries.forEach { op ->
+                val byChannel = benchmark[op] ?: return@forEach
+                if (byChannel.isEmpty()) return@forEach
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        operationLabels[op] ?: op.name,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
+                        Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
     }
 }

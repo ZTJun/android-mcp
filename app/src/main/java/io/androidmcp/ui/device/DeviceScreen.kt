@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import io.androidmcp.ui.components.FilledCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
+import io.androidmcp.ui.components.StatusBadge
 
 @Composable
 fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
@@ -72,18 +73,21 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(Modifier.fillMaxWidth()) {
+        // 无 AppBar 仪表盘：页面大标题
+        Text("设备", style = MaterialTheme.typography.headlineMedium)
+
+        FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("设备", style = MaterialTheme.typography.titleMedium)
-                Text("${Build.MANUFACTURER} ${Build.MODEL}")
-                Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                Text("设备信息", style = MaterialTheme.typography.titleMedium)
+                Text("${Build.MANUFACTURER} ${Build.MODEL}", style = MaterialTheme.typography.titleLarge)
+                Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", style = MaterialTheme.typography.labelSmall)
                 val dm = context.resources.displayMetrics
-                Text("屏幕: ${dm.widthPixels} x ${dm.heightPixels} @ ${dm.densityDpi}dpi")
+                Text("屏幕: ${dm.widthPixels} x ${dm.heightPixels} @ ${dm.densityDpi}dpi", style = MaterialTheme.typography.labelSmall)
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("通道健康", style = MaterialTheme.typography.titleMedium)
                 ChannelRow("AccessibilityService", a11yConnected)
                 val a11yGuidance = remember(a11yConnected, channelTick) {
@@ -103,17 +107,17 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     )
                 }
                 if (a11yGuidance) {
-                    Card(
+                    FilledCard(
                         modifier = Modifier.fillMaxWidth().clickable {
                             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
                     ) {
                         Text(
                             "辅助功能已断开（系统仍显示已开启），点击重新开启",
-                            color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(16.dp),
                         )
                     }
@@ -126,11 +130,11 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("当前前台", style = MaterialTheme.typography.titleMedium)
-                Text(latestSnapshot.packageName ?: "未知")
-                Text(latestSnapshot.activity ?: "", style = MaterialTheme.typography.bodySmall)
+                Text(latestSnapshot.packageName ?: "未知", style = MaterialTheme.typography.titleLarge)
+                Text(latestSnapshot.activity ?: "", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -142,10 +146,19 @@ private fun ChannelRow(name: String, healthy: Boolean) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, modifier = Modifier.weight(1f))
-        Text(
-            if (healthy) "可用" else "不可用",
-            color = if (healthy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        )
+        Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (healthy) {
+            StatusBadge(
+                text = "可用",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
+            StatusBadge(
+                text = "不可用",
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
     }
 }

@@ -1,18 +1,11 @@
 package io.androidmcp
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.ui.MainScreen
 import io.androidmcp.ui.onboarding.OnboardingScreen
@@ -23,9 +16,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AndroidMcpTheme {
-                val app = (applicationContext as AndroidMcpApp).container
-                val onboarding by app.settings.onboardingComplete.collectAsStateWithLifecycle(initialValue = false)
+            val app = (applicationContext as AndroidMcpApp).container
+            val onboarding by app.settings.onboardingComplete.collectAsStateWithLifecycle(initialValue = false)
+            val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
+            AndroidMcpTheme(
+                darkTheme = isSystemInDarkTheme(),
+                useDynamicColor = useDynamicColor,
+            ) {
                 if (onboarding) MainScreen(app) else OnboardingScreen(app)
             }
         }

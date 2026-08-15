@@ -42,6 +42,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val TICKER_DEVICE_SKIP_LOG = stringPreferencesKey("ticker_device_skip_log")
         val LAN_TLS = booleanPreferencesKey("lan_tls")
         val TLS_PORT = intPreferencesKey("tls_port")
+        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
     }
 
     companion object {
@@ -119,6 +120,9 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     val tlsPort: Flow<Int> =
         context.dataStore.data.map { it[Keys.TLS_PORT] ?: DEFAULT_TLS_PORT }.distinctUntilChanged()
+
+    val useDynamicColor: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.USE_DYNAMIC_COLOR] ?: true }.distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -215,6 +219,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setTlsPort(port: Int) {
         context.dataStore.edit { it[Keys.TLS_PORT] = port }
+    }
+
+    suspend fun setUseDynamicColor(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =

@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
+import androidx.compose.material3.ElevatedCard
+import io.androidmcp.ui.components.FilledCard
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -33,6 +36,8 @@ import io.androidmcp.core.mcp.ServerEndpoint
 import io.androidmcp.core.net.LanIp
 import io.androidmcp.core.service.McpServerLauncher
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.ui.components.StatusBadge
+import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,10 +68,11 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
+        // 状态总览：ElevatedCard（主视觉）
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("MCP Server", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("MCP Server", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Switch(
                         checked = running,
                         onCheckedChange = { want ->
@@ -81,30 +87,43 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                         },
                     )
                 }
-                Text(
-                    if (running) "运行中" else "已停止",
-                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
+                if (running) {
+                    StatusBadge(
+                        text = "运行中",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                } else {
+                    StatusBadge(
+                        text = "已停止",
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        // 监听信息：FilledCard
+        FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("监听", style = MaterialTheme.typography.titleSmall)
+                Text("监听信息", style = MaterialTheme.typography.titleMedium)
                 when {
                     effectiveHost == SettingsRepository.BIND_LOCALHOST -> {
-                        Text("http://127.0.0.1:$port/mcp")
+                        Text("http://127.0.0.1:$port/mcp", style = MaterialTheme.typography.bodyLarge)
                         Text("绑定: 仅本机", style = MaterialTheme.typography.bodySmall)
                     }
                     !lanTls -> {
-                        Text("http://$effectiveHost:$port/mcp")
+                        Text("http://$effectiveHost:$port/mcp", style = MaterialTheme.typography.bodyLarge)
                         Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
                     }
                     else -> {
                         if (tlsPort != port) {
-                            Text("http://127.0.0.1:$port/mcp（本机）")
+                            Text("http://127.0.0.1:$port/mcp（本机）", style = MaterialTheme.typography.bodyLarge)
                         }
-                        Text("https://${lanIp ?: "IP 获取失败"}:$tlsPort/mcp（局域网）")
+                        Text(
+                            "https://${lanIp ?: "IP 获取失败"}:$tlsPort/mcp（局域网）",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                         Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -133,27 +152,51 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        // 访问令牌：FilledCard + 破坏性动作（重新生成）OutlinedButton 放卡内
+        FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("访问令牌", style = MaterialTheme.typography.titleSmall)
-                Text(token.ifBlank { "（未生成）" })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        McpIcons.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text("访问令牌", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                }
+                Text(token.ifBlank { "（未生成）" }, style = MaterialTheme.typography.bodyLarge)
                 OutlinedButton(onClick = {
                     scope.launch {
                         app.settings.setAccessToken(app.settings.generateToken())
                         AppLogger.log("INFO", "Server", "token rotated")
                     }
-                }) { Text("重新生成") }
+                }) {
+                    Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("重新生成")
+                }
             }
         }
 
+        // 局域网接入（扫码）：FilledCard + 明文警告（error）
         if (effectiveHost != SettingsRepository.BIND_LOCALHOST && token.isNotBlank()) {
-            Card(Modifier.fillMaxWidth()) {
+            FilledCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("局域网接入（扫码）", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            McpIcons.QrCode,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text("局域网接入（扫码）", style = MaterialTheme.typography.titleMedium)
+                    }
                     val qrContent = ServerEndpoint.qrContent(
                         tlsEnabled = lanTls,
                         ip = lanIp,
