@@ -11,10 +11,13 @@
 ## 特性
 
 - **实时优先**：UI 快照走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
-- **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback；启动时并行基准测试自动选出每操作的最快通道
+- **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback；启动时自动基准选出每操作的最快通道（只压测只读操作，无副作用）
 - **本地执行**：MCP server 内嵌在 APK 里（Ktor CIO + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，Claude/opencode/Cursor/自建 agent 平台均可接入
-- **完整前端**：Material Design 3——首启引导、Server 控制台（含二维码）、设备状态、功能矩阵（checkbox 精确控制每个工具暴露哪些通道实现）、基准测试页、实时日志
+- **健壮性**：server 期望状态持久化（进程被杀自动恢复）；token 变更热更新不中断会话；a11y 断连自动通知引导
+- **可观测日志**：latest.log 追加落盘；独立 `:log` 进程提供 HTTP 日志端点（`:8081/logs?tail=N` 与 `/logs/stream` SSE 实时流），与 MCP 协议完全分离
+- **调试模式**：可选免 token 端点（MCP/日志）与监听地址（仅本地/局域网/公共网络），默认关闭且仅本机绑定
+- **完整前端**：Material Design 3——首启引导、Server 控制台（含二维码）、设备状态、功能矩阵（checkbox 精确控制每个工具暴露哪些通道实现）、基准测试页、日志页（行数选择/自动刷新）、节拍器调试页
 - **动态工具**：功能矩阵勾选变化即时增减 MCP 工具（`tools/listChanged`）
 
 ## 架构
@@ -114,20 +117,19 @@ press_key home → tap 设置 → tap 应用 → tap 查看所有应用
 ## 开发
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 21 个 JVM 单测（router/parser/codec/auth）
+./gradlew :app:testDebugUnitTest    # 73 个 JVM 单测（router/parser/codec/auth/ticker）
 ./gradlew :app:assembleDebug
 ```
 
-代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、12 条实战坑详见 [AGENTS.md](AGENTS.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
+代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
 
-## 已知限制（v1）
+## 已知限制
 
 - 局域网 HTTP 无 TLS：token 可被同网段嗅探（v1.1 计划自签 HTTPS/隧道）
-- 并发 shizuku 调用互相冲突（UiAutomation 单例）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- 进程被杀后 server 自动恢复（期望开关状态持久化；force-stop 后重开 App 自动拉起）；MCP 会话无 TTL，但 server 重启（host/port 变更、进程重启）后旧会话失效，客户端会自动重建 initialize
-- a11y 服务被 OEM 杀掉后：App 发通知 + Device Tab 横幅引导重新开启
+- MCP 会话无 TTL，但 server 重启（监听地址变更、进程重启）后旧会话失效，客户端会自动重建 initialize
 - 网络抓包需 root/VpnService（未实现）
-- Shizuku 每次重启手机需重新启动（无线调试方式）
+- Shizuku 每次重启手机需重新启动（无线调试方式）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
+- 调试模式免 token + 局域网绑定会无凭据暴露端点（App 内红字警告，默认关闭）
 
 ## License
 

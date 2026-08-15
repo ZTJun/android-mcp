@@ -19,22 +19,24 @@
 ```
 AndroidMcpApp (container 持有全部实例, companion `instance`)
 └─ AppContainer（ServiceLocator）
-   ├─ settings: SettingsRepository（DataStore: token/host/port/矩阵/基准）
-   ├─ registry: ElementRegistry（实时 UI 树注册表，稳定 ID = windowId<<32 | path哈希）
-   ├─ a11yController: AccessibilityController（gesture/ACTION_SET_TEXT/global action/takeScreenshot）
-   ├─ shizuku: ShizukuManager（binder+权限+runShell）；shizukuController: ShizukuController（uiautomator/input/screencap/pm）
+   ├─ settings: SettingsRepository（DataStore: token/host/port/矩阵/基准/调试/节拍器调参）
+   ├─ registry: ElementRegistry（实时 UI 树注册表，稳定 ID = windowId<<32 | path哈希；lastPublishAt 供事件流活性判定）
+   ├─ a11yController: AccessibilityController（gesture/ACTION_SET_TEXT/global action/takeScreenshot，380ms 节流）
+   ├─ shizuku: ShizukuManager（binder+权限+持久 shell 执行）；shizukuController: ShizukuController（uiautomator/input/screencap/pm）
    ├─ router: ChannelRouter（execute(): enabled∩benchmark 选通道 → 失败 fallback）
-   ├─ benchmark: BenchmarkRunner（并行压测，SystemClock 中位数）
+   ├─ benchmark: BenchmarkRunner（自动基准只测只读操作，串行执行，SystemClock 中位数）
+   ├─ ticker: UiTicker（全局 100Hz 节拍器：订阅者按间隔注册/1s 超时取消/日志策略/metrics 供 WatchDog）
    ├─ toolController: McpToolController（Server + 动态 addTool/removeTool，内部 registeredNames 跟踪）
-   └─ httpServer: McpHttpServer（Ktor CIO + Bearer 拦截 + CORS + mcpStreamableHttp）
+   ├─ httpServer: McpHttpServer（Ktor CIO + Bearer 拦截 + CORS + mcpStreamableHttp；token 热更新，调试模式免 token/改绑定）
+   └─ log: AppLogger（内存环形 + files/logs/latest.log 追加落盘）；LogServerService（:log 独立进程，8081 /logs?tail=N 与 /logs/stream SSE）
 ```
 
-关键链路：MCP tools/call → McpToolController.handle → ToolDefinition.execute → ChannelRouter（双通道）→ DeviceController 实现。`McpServerService` 前台服务（connectedDevice 类型）管理生命周期：配置变化自动重启 server、矩阵变化 syncTools。
+关键链路：MCP tools/call → McpToolController.handle → ToolDefinition.execute → ChannelRouter（双通道）→ DeviceController 实现。`McpServerService` 前台服务（connectedDevice 类型）管理生命周期：配置变化自动重启 server、矩阵变化 syncTools、token/调试配置热下发（token 不重启）。日志服务（:log 进程）配置一律由主进程经 intent extra 下发。
 
 ## 测试准则
 
-- **JVM 单测只测纯逻辑**（codec/parser/router/registry/auth），集中在 `app/src/test/`；Android 框架类（a11y/shizuku/Ktor 服务）**不引入 Robolectric**，一律靠模拟器/真机验证
-- 测试命令：`./gradlew :app:testDebugUnitTest`（单测）与 `./gradlew :app:assembleDebug`（构建）
+- **JVM 单测只测纯逻辑**（codec/parser/router/registry/auth/ticker），集中在 `app/src/test/`；Android 框架类（a11y/shizuku/Ktor 服务）**不引入 Robolectric**，一律靠模拟器/真机验证
+- 测试命令：`./gradlew :app:testDebugUnitTest`（73 个 JVM 单测）与 `./gradlew :app:assembleDebug`（构建）
 - Kotlin 的 `assert()` 在 JVM 默认禁用（静默空操作）——测试断言必须用 JUnit（`assertEquals/assertNotEquals/assertThrows/assertTrue`）
 - 新增纯逻辑模块应配套 JVM 单测；设备交互行为改动需在模拟器上回归（流程见 `.agents/AGENTS.md`）
 - 修改 `libs.versions.toml` 或构建配置后必须全量 `clean` 再构建
@@ -63,6 +65,11 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 10. **Compose 约定**：BOM 2024.12.01 无 `collectAsState()` 无参重载（plain Flow 必须 `collectAsState(initial = ...)`）；material-icons-extended 需显式依赖；LazyColumn 键必须唯一（AppLogger.Entry.seq）
 11. **MCP 客户端行为**（对任何客户端生效）：会话无 TTL；server（engine/进程）重启后旧会话全部失效报 "Session not found"；token 变更已不重启 server（热更新）；客户端须在收到 "Session not found" 后自动重建 initialize；通知类（notifications/initialized）无响应体属正常；响应可能是 SSE 或纯 JSON 双格式
 12. **Shizuku 命令执行走持久 shell**：`ShizukuManager` 复用单个长活 `sh` 进程（ShellMarkerProtocol 标记协议 + shellLock 串行化，超时/daemon 重启自动重建）。**勿改回每命令一次 `Shizuku.newProcess`**：ShizukuRemoteProcess 把每个进程对象放进静态 CACHE，短命进程 binderDied 不触发，每调用永久泄漏 ~1 个 binder proxy + 1 个 death recipient（长跑内存增长的根因，已实测验证）；`alive()` 在 daemon 死后会 NPE（remote 被置 null），须 runCatching 包裹
+13. **全局节拍器 UiTicker（100Hz）**：所有周期 UI 更新（日志自动刷新/Device Tab 状态刷新）注册为订阅者，按间隔倍数到期执行；订阅者各自子协程 + 1s 预算超时取消；跳过/失败/成功日志有策略（默认 OFF 不刷屏，失败告警 5s 冷却）；页面不可见即注销订阅（DisposableEffect）；纯逻辑在 TickerEngine（JVM 可测），metrics 暴露给未来 WatchDog
+14. **:log 进程配置一律走 intent extra**：`:log` 进程的 DataStore 是多进程实例、非实时——同进程重读会拿到主进程刚写入前的陈旧快照（曾实测把危险调试配置"恢复"回去）。`LogServerLauncher.start/pushConfig/restart` 由主进程读出实时值经 extra 下发；服务已启动且无 extra 时**绝不重读 DataStore**（仅首次启动兜底）
+15. **DataStore 流必须 distinctUntilChanged**：DataStore 任何 key 写入都会重发整个 Preferences，`data.map { it[key] }` 的派生流会重放旧值——缺失 distinct 会导致"改无关配置也重启 server/重注册 11 个工具"
+16. **列表类 Compose UI 加 `semantics(mergeDescendants = true)`**：a11y 开启时逐节点语义查询会与滚动形成"查询→失效→重布局"反馈循环（perfetto 实测单帧 47 次全量重布局/977 item 重组，最坏帧 335ms；合并后 4 次/142 item、49ms）。AppLogger 的 latest.log 为**追加模式**（FileWriter append），勿改回截断（跨重启持久 + 外部追加安全）
+17. **调试模式安全**：默认关闭、默认仅本机绑定；免 token 生效条件 = 调试模式开启 且 对应端点勾选；"局域网/公共网络"在代码层同为 `::` 双栈（同时放行 IPv4/IPv6），UI 需红字警告无凭据暴露风险；调试配置变更走 server 重启（会话丢失是已知行为）
 
 ## 可参考 Repo
 
@@ -77,12 +84,19 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | `JuanCF/scrcpy-mcp`、`mikepenz/adbfriend` | ADB/scrcpy 视觉方案 |
 | `modelcontextprotocol/kotlin-sdk` | 官方 MCP Kotlin SDK（本项目协议栈基础） |
 
-## 已知限制与下一步（v1.1 候选）
+## 已知限制与下一步（v1.1）
 
-- **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；绑定地址编辑 UI 与二维码 token 传参待实现
-- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置
-- **体验**：日志页滑动卡顿已修复（根因：a11y 开启时 Compose LazyColumn 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实测单帧 47 次全量重布局/977 item 重组；`semantics(mergeDescendants=true)` 合并节点后降为 4 次/142 item，最坏帧 335ms→49ms。日志页 MCP 操作 360ms 惩罚也已消除）；a11y 截图 <333ms 间隔必失败 code=3（T1 已加 380ms 节流，基本消除）；基准测试副作用（T2 已改为只测只读操作）；wait_for_element 最坏 2×timeout（T3 已修复）；Device Tab 通道状态滞后（已随全局节拍器 2s 主动刷新解决）；剩 shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- **并发**：shizuku 命令串行化已随持久 shell 天然解决（shellLock）；剩 UiAutomation 单例提示；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- **健壮性**：进程被杀自动恢复、token 变更热更新（不重启 server）、a11y 断连引导（通知 + Device Tab 横幅深链）、全局 100Hz 节拍器（UiTicker：订阅者超时取消/跳过记账/日志策略，WatchDog 观测点预留）均已实现；剩 MCP 会话随 server 重启失效（host/port 变更、进程重启；客户端需自动重建）
-- **功能**：调试模式已实现（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；剩网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
-- **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收；per-call newProcess binder 泄漏已修复）
+### v1.1 已完成（2026-08-15）
+
+- **内存**：长跑增长根因定位并修复（Shizuku per-call newProcess binder 泄漏 → 持久 shell，实测 binder 零增长）
+- **健壮性**：进程被杀自动恢复（server 期望状态持久化）；token 变更热更新（不重启 server）；a11y 断连引导（通知 + Device Tab 横幅深链）；全局 100Hz 节拍器（订阅者超时取消/跳过记账/日志策略，WatchDog 观测点预留）
+- **体验**：日志页滑动卡顿修复（根因：a11y 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实证单帧 47 次全量重布局/977 item 重组、最坏帧 335ms；`semantics(mergeDescendants=true)` 后 4 次/142 item、49ms；日志页 MCP 操作 360ms 惩罚同时消除）；a11y 截图 380ms 节流（不再 fallback shizuku）；自动基准只测只读操作（消除状态栏/音量副作用）；wait_for_element 单一 deadline + 轮询预算兜底 + 事件流活性判定（消除最坏 2×timeout）；Device Tab 通道状态 2s 主动刷新；日志架构重构（latest.log 追加落盘 + :log 进程 HTTP 端点 /logs?tail=N、/logs/stream SSE + 日志页行数选择/自动刷新）
+- **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
+
+### 剩余目标（v1.1 候选）
+
+- **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；二维码 token 传参待实现
+- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）
+- **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
+- **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）
+- **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收）
