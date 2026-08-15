@@ -3,6 +3,7 @@ package io.androidmcp.ui.features
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +82,7 @@ fun FeaturesScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
             .semantics(mergeDescendants = true) {},
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // ---- 外观 ----

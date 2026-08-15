@@ -1,16 +1,14 @@
 package io.androidmcp.ui.features
 
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,8 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -32,7 +32,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -43,6 +42,7 @@ import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.SubscriberMetrics
 import io.androidmcp.core.tick.UiTicker
+import io.androidmcp.ui.components.FilledCard
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.launch
 
@@ -85,6 +85,7 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
                 .padding(padding)
                 .padding(horizontal = 16.dp)
                 .semantics(mergeDescendants = true) {},
+            contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -178,13 +179,24 @@ private fun SubscriberTunerSection(
         )
         PolicyRow(title = "成功打印", code = successCode, onChange = onSuccessChange)
         PolicyRow(title = "跳过打印", code = skipCode, onChange = onSkipChange)
-        Text(
-            "lastCostMs=${metrics?.lastCostMs ?: "-"}  missedRuns=${metrics?.missedRuns ?: "-"}" +
-                "  skippedRuns=${metrics?.skippedRuns ?: "-"}  timeoutCount=${metrics?.timeoutCount ?: "-"}" +
-                "  lastTimeoutMs=${metrics?.lastTimeoutMs ?: "-"}",
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-        )
+        FilledCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("运行指标", style = MaterialTheme.typography.titleMedium)
+                MetricRow("最近执行耗时", metrics?.lastCostMs?.let { "${it}ms" } ?: "-")
+                MetricRow("错过到期点（引擎忙/订阅者慢）", metrics?.missedRuns?.toString() ?: "-")
+                MetricRow("并发跳过（上一轮未结束）", metrics?.skippedRuns?.toString() ?: "-")
+                MetricRow("超时次数（1s 预算）", metrics?.timeoutCount?.toString() ?: "-")
+                MetricRow("最近超时时长", metrics?.lastTimeoutMs?.let { "${it}ms" } ?: "-")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
     }
 }
 
@@ -192,17 +204,13 @@ private fun SubscriberTunerSection(
 private fun PolicyRow(title: String, code: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge)
-        listOf("off" to "关闭", "every" to "每次", "first" to "仅首次").forEach { (value, label) ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onChange(value) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = code == value, onClick = { onChange(value) })
-                Spacer(Modifier.width(12.dp))
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("off" to "关闭", "every" to "每次", "first" to "仅首次").forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = code == value,
+                    onClick = { onChange(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                ) { Text(label) }
             }
         }
     }

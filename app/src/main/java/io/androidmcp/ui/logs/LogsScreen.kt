@@ -247,7 +247,7 @@ fun LogsScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .semantics(mergeDescendants = true) {},
-                contentPadding = PaddingValues(4.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
             ) {
                 itemsIndexed(lines, key = { index, _ -> index }) { _, line ->
                     Text(
