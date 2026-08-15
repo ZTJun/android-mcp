@@ -13,6 +13,7 @@ import io.androidmcp.core.router.toBenchmark
 import io.androidmcp.core.router.toCodec
 import io.androidmcp.core.router.toMatrix
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val DEBUG_NO_TOKEN_MCP = booleanPreferencesKey("debug_no_token_mcp")
         val DEBUG_NO_TOKEN_LOGS = booleanPreferencesKey("debug_no_token_logs")
         val DEBUG_BIND = stringPreferencesKey("debug_bind")
+        val DEBUG_BIND_LABEL = intPreferencesKey("debug_bind_label")
         val TICKER_LOGS_INTERVAL_MS = intPreferencesKey("ticker_logs_interval_ms")
         val TICKER_DEVICE_INTERVAL_MS = intPreferencesKey("ticker_device_interval_ms")
         val TICKER_LOGS_SUCCESS_LOG = stringPreferencesKey("ticker_logs_success_log")
@@ -95,6 +97,14 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     val debugBind: Flow<String> =
         context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST }.distinctUntilChanged()
+
+    // 监听地址档位（0=仅本地 1=局域网 2=公共网络）：局域网/公共网络绑定值同为 "::"，
+    // 必须单独记档位；老数据无 label 时按 bind 值回退（"::" → 1）
+    val debugBindLabel: Flow<Int> = combine(
+        context.dataStore.data.map { it[Keys.DEBUG_BIND_LABEL] },
+        context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST },
+    ) { label, bind -> label ?: if (bind == BIND_DUAL_STACK) 1 else 0 }
+        .distinctUntilChanged()
 
     val tickerLogsIntervalMs: Flow<Int> =
         context.dataStore.data.map { it[Keys.TICKER_LOGS_INTERVAL_MS] ?: DEFAULT_LOGS_INTERVAL_MS }
@@ -191,6 +201,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setDebugBind(host: String) {
         context.dataStore.edit { it[Keys.DEBUG_BIND] = host }
+    }
+
+    suspend fun setDebugBindLabel(label: Int) {
+        context.dataStore.edit { it[Keys.DEBUG_BIND_LABEL] = label }
     }
 
     suspend fun setTickerLogsIntervalMs(ms: Int) {

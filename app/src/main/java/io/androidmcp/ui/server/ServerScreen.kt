@@ -195,7 +195,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             val qrIp = if (effectiveHost == SettingsRepository.BIND_LOCALHOST) "127.0.0.1" else lanIp
             FilledCard(Modifier.fillMaxWidth()) {
                 Column(
-                    Modifier.padding(16.dp),
+                    Modifier.fillMaxWidth().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

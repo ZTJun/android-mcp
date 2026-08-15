@@ -27,11 +27,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -219,13 +217,8 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
     val debugMode by app.settings.debugMode.collectAsStateWithLifecycle(initialValue = false)
     val noTokenMCP by app.settings.debugNoTokenMCP.collectAsStateWithLifecycle(initialValue = false)
     val noTokenLogs by app.settings.debugNoTokenLogs.collectAsStateWithLifecycle(initialValue = false)
-    val debugBind by app.settings.debugBind.collectAsStateWithLifecycle(initialValue = SettingsRepository.BIND_LOCALHOST)
+    val bindChoice by app.settings.debugBindLabel.collectAsStateWithLifecycle(initialValue = 0)
     val lanTls by app.settings.lanTlsEnabled.collectAsStateWithLifecycle(initialValue = true)
-
-    // 0=仅本地 1=局域网 2=公共网络；局域网与公共网络代码层同绑双栈 "::"（UI 文案区分风险等级）
-    var bindChoice by rememberSaveable {
-        mutableIntStateOf(if (debugBind == SettingsRepository.BIND_DUAL_STACK) 1 else 0)
-    }
 
     val warnNoAuth = bindChoice != 0 && (noTokenMCP || noTokenLogs)
 
@@ -283,8 +276,10 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
             SegmentedButton(
                 selected = bindChoice == 0,
                 onClick = {
-                    bindChoice = 0
-                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_LOCALHOST) }
+                    scope.launch {
+                        app.settings.setDebugBind(SettingsRepository.BIND_LOCALHOST)
+                        app.settings.setDebugBindLabel(0)
+                    }
                 },
                 enabled = debugMode,
                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
@@ -292,8 +287,10 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
             SegmentedButton(
                 selected = bindChoice == 1,
                 onClick = {
-                    bindChoice = 1
-                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
+                    scope.launch {
+                        app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK)
+                        app.settings.setDebugBindLabel(1)
+                    }
                 },
                 enabled = debugMode,
                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
@@ -301,8 +298,10 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
             SegmentedButton(
                 selected = bindChoice == 2,
                 onClick = {
-                    bindChoice = 2
-                    scope.launch { app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK) }
+                    scope.launch {
+                        app.settings.setDebugBind(SettingsRepository.BIND_DUAL_STACK)
+                        app.settings.setDebugBindLabel(2)
+                    }
                 },
                 enabled = debugMode,
                 shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
