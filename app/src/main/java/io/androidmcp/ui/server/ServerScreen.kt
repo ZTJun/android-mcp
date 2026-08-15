@@ -249,17 +249,26 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     }
                     if (bindLabel == 0) {
                         Text(
-                            "当前仅绑定本机（127.0.0.1），其他设备无法访问该地址；切换到局域网绑定后即可扫码接入",
+                            "当前仅绑定本机（127.0.0.1），其他设备无法访问该地址",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (bindLabel != 0 && !lanTls) {
-                        Text(
-                            "明文 HTTP 模式：请将 token 放入 Authorization 头（URL 传参已被服务端拒绝）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    if (bindLabel != 0) {
+                        // 与「局域网 HTTPS（自签证书）」设置项警告保持一致（复读，不新增语义）
+                        if (lanTls) {
+                            Text(
+                                "局域网服务使用 TLS 加密传输",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Text(
+                                "局域网服务使用明文 HTTP，token 可被嗅探",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }

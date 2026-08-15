@@ -55,8 +55,8 @@ fun MatrixScreen(
         ) {
             item {
                 Text(
-                    "勾选启用的通道实现；均不勾选则该功能不暴露为 MCP 工具。",
-                    style = MaterialTheme.typography.bodySmall,
+                    "勾选启用的通道实现\n均不勾选则该功能不暴露为 MCP 工具",
+                    style = MaterialTheme.typography.titleMedium,
                 )
             }
             item {

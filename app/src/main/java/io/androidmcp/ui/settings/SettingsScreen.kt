@@ -139,7 +139,7 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
         headlineContent = { Text("动态取色") },
         supportingContent = {
             if (useDynamicColor) {
-                Text("跟随壁纸取色（Android 12+）")
+                Text("跟随壁纸取色")
             } else {
                 Text("使用基线配色方案")
             }
@@ -349,7 +349,7 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
         ListItem(
             modifier = Modifier.clickable(onClick = onOpenTickerDebug),
             headlineContent = { Text("节拍器调试") },
-            supportingContent = { Text("订阅者间隔/打印策略/metrics 实时查看与调参") },
+            supportingContent = { Text("调整订阅者间隔及日志打印策略") },
             leadingContent = {
                 Icon(
                     McpIcons.Build,
