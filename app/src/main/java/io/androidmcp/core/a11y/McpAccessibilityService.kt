@@ -49,16 +49,30 @@ class McpAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            -> publishTree()
+        android.os.Trace.beginSection("A11y:onAccessibilityEvent")
+        try {
+            if (event == null) return
+            when (event.eventType) {
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+                -> publishTree()
+            }
+        } finally {
+            android.os.Trace.endSection()
         }
     }
 
     private fun publishTree() {
+        android.os.Trace.beginSection("A11y:publishTree")
+        try {
+            publishTreeInner()
+        } finally {
+            android.os.Trace.endSection()
+        }
+    }
+
+    private fun publishTreeInner() {
         val app = application as AndroidMcpApp
         val registry = app.container.registry
         val root = rootInActiveWindow ?: run {

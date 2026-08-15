@@ -61,8 +61,9 @@ object AppLogger {
                 val dir = File(context.filesDir, "logs")
                 dir.mkdirs()
                 logFile = File(dir, "latest.log")
-                writer = logFile!!.bufferedWriter()
-                fileLines = 0
+                // 追加模式打开（latest.log 跨进程/跨重启持久）；行数按现有内容初始化
+                writer = java.io.FileWriter(logFile!!, Charsets.UTF_8, true).buffered()
+                fileLines = countLines(logFile!!)
                 linesSinceFlush = 0
                 flushTask?.cancel(false)
                 flushTask = null
@@ -71,6 +72,24 @@ object AppLogger {
                 logFile = null
             }
         }
+    }
+
+    private fun countLines(file: File): Int {
+        var count = 0
+        try {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = raf.read(buf)
+                    if (n < 0) break
+                    for (i in 0 until n) {
+                        if (buf[i] == '\n'.code.toByte()) count++
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return count
     }
 
     fun log(level: String, tag: String, message: String) {
