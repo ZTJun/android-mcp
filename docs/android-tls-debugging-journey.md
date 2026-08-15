@@ -4,6 +4,9 @@
 TLS support to [Android MCP](https://github.com/ZTJun/android-mcp) — an MCP server that runs inside
 an Android APK. Repo-verified on an Android 14 emulator, Ktor 3.5.2, Netty 4.2.16.Final.*
 
+*Published as a gist: <https://gist.github.com/ZTJun/6ff65256089f382e5c820dca8cbac353>*
+
+
 This is a post-mortem of a ~6-hour debugging arc with four dead ends and one boring, well-validated
 final recipe. If you are trying to run a **TLS server** inside an Android app with Ktor/Netty, this
 will save you the whole arc.
