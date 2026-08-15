@@ -116,42 +116,41 @@ fun FeaturesScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("功能", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Text("a11y", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelLarge)
-                Text("shizuku", style = MaterialTheme.typography.labelLarge)
+                Text("a11y", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
+                Text("shizuku", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
         items(Operation.entries) { op ->
             val enabled = matrix[op] ?: emptySet()
-            FilledCard(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        operationLabels[op] ?: op.name,
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Checkbox(
-                        checked = Channel.ACCESSIBILITY in enabled,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                app.settings.setEnabled(op, Channel.ACCESSIBILITY, checked)
-                                AppLogger.log("INFO", "Features", "${op.name} a11y=$checked")
-                            }
-                        },
-                    )
-                    Spacer(Modifier.padding(horizontal = 4.dp))
-                    Checkbox(
-                        checked = Channel.SHIZUKU in enabled,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                app.settings.setEnabled(op, Channel.SHIZUKU, checked)
-                                AppLogger.log("INFO", "Features", "${op.name} shizuku=$checked")
-                            }
-                        },
-                    )
-                }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    operationLabels[op] ?: op.name,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Checkbox(
+                    checked = Channel.ACCESSIBILITY in enabled,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            app.settings.setEnabled(op, Channel.ACCESSIBILITY, checked)
+                            AppLogger.log("INFO", "Features", "${op.name} a11y=$checked")
+                        }
+                    },
+                    modifier = Modifier.width(72.dp),
+                )
+                Checkbox(
+                    checked = Channel.SHIZUKU in enabled,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            app.settings.setEnabled(op, Channel.SHIZUKU, checked)
+                            AppLogger.log("INFO", "Features", "${op.name} shizuku=$checked")
+                        }
+                    },
+                    modifier = Modifier.width(72.dp),
+                )
             }
         }
 
@@ -195,6 +194,22 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
             )
         },
     )
+    val uiAnimations by app.settings.uiAnimations.collectAsStateWithLifecycle(initialValue = false)
+    ListItem(
+        headlineContent = { Text("界面过渡动画") },
+        supportingContent = { Text("开启后：切换页面时显示淡入淡出动画") },
+        trailingContent = {
+            Switch(
+                checked = uiAnimations,
+                onCheckedChange = { want ->
+                    scope.launch {
+                        app.settings.setUiAnimations(want)
+                        AppLogger.log("INFO", "Features", "ui animations=$want")
+                    }
+                },
+            )
+        },
+    )
 }
 
 @Composable
@@ -215,7 +230,7 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
     Column {
         ListItem(
             headlineContent = { Text("调试模式") },
-            supportingContent = { Text("开启后：免 token 与监听地址选项生效；配置变更会重启 MCP/日志服务（会话丢失）") },
+            supportingContent = { Text("开启后：免令牌验证与监听地址选项生效；配置变更会重启 MCP/日志服务（会话丢失）") },
             trailingContent = {
                 Switch(
                     checked = debugMode,
@@ -230,7 +245,7 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
         )
 
         Text(
-            "免 token",
+            "免令牌验证",
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
         )

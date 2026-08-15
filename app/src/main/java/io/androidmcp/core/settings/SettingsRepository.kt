@@ -43,6 +43,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val LAN_TLS = booleanPreferencesKey("lan_tls")
         val TLS_PORT = intPreferencesKey("tls_port")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val UI_ANIMATIONS = booleanPreferencesKey("ui_animations")
     }
 
     companion object {
@@ -123,6 +124,9 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     val useDynamicColor: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.USE_DYNAMIC_COLOR] ?: true }.distinctUntilChanged()
+
+    val uiAnimations: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.UI_ANIMATIONS] ?: false }.distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -223,6 +227,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setUseDynamicColor(enabled: Boolean) {
         context.dataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setUiAnimations(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.UI_ANIMATIONS] = enabled }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =
