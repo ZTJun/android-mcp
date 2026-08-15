@@ -4,9 +4,6 @@ import android.os.SystemClock
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -20,13 +17,22 @@ class BenchmarkRunner(
 
     private val rounds = 5
 
-    suspend fun run(): Map<Operation, Map<Channel, Long>> {
+    private val readOnlyOperations = setOf(Operation.SNAPSHOT, Operation.SCREENSHOT)
+
+    /** 自动基准：仅只读操作，无副作用；结果持久化 */
+    suspend fun run(): Map<Operation, Map<Channel, Long>> =
+        runBenchmark(readOnlyOperations)
+
+    /** 全量基准（9 种操作，含副作用），保留给未来 UI 手动触发（当前无入口） */
+    suspend fun runFull(): Map<Operation, Map<Channel, Long>> =
+        runBenchmark(Operation.entries.toSet())
+
+    private suspend fun runBenchmark(operations: Set<Operation>): Map<Operation, Map<Channel, Long>> {
+        // 串行压测并让 SCREENSHOT 先行：shizuku SNAPSHOT 的 uiautomator 会短暂顶掉 a11y 服务，
+        // 并行时 a11y 截图轮次会撞上 unbound 窗口导致该通道指标缺失
+        val ordered = operations.sortedBy { if (it == Operation.SCREENSHOT) 0 else 1 }
         val results = withContext(Dispatchers.IO) {
-            coroutineScope {
-                Operation.entries.map { op ->
-                    async { op to benchmarkOperation(op) }
-                }.awaitAll().toMap()
-            }
+            ordered.map { op -> op to benchmarkOperation(op) }.toMap()
         }
         settings.setBenchmarkResults(results)
         val summary = results.mapNotNull { (op, byCh) ->
@@ -63,18 +69,32 @@ class BenchmarkRunner(
     }
 
     private suspend fun runBenchOp(op: Operation, channel: Channel) {
-        val screen = router.snapshot(forced = channel).screen
-        val w = if (screen.width > 0) screen.width else 1080
         when (op) {
             Operation.SNAPSHOT -> router.snapshot(forced = channel)
             Operation.SCREENSHOT -> router.screenshot(forced = channel)
-            Operation.TAP -> router.tap(w / 2, 5, forced = channel)
-            Operation.DOUBLE_TAP -> router.doubleTap(w / 2, 5, forced = channel)
-            Operation.LONG_PRESS -> router.longPress(w / 2, 5, 300, forced = channel)
-            Operation.SWIPE -> router.swipe(w / 2, 5, w / 2, 30, 100, forced = channel)
+            Operation.TAP -> {
+                val w = screenWidth(channel)
+                router.tap(w / 2, 5, forced = channel)
+            }
+            Operation.DOUBLE_TAP -> {
+                val w = screenWidth(channel)
+                router.doubleTap(w / 2, 5, forced = channel)
+            }
+            Operation.LONG_PRESS -> {
+                val w = screenWidth(channel)
+                router.longPress(w / 2, 5, 300, forced = channel)
+            }
+            Operation.SWIPE -> {
+                val w = screenWidth(channel)
+                router.swipe(w / 2, 5, w / 2, 30, 100, forced = channel)
+            }
             Operation.TYPE_TEXT -> router.typeText("bench", forced = channel)
             Operation.PRESS_KEY -> router.pressKey(android.view.KeyEvent.KEYCODE_VOLUME_UP, forced = channel)
             Operation.LIST_APPS -> router.listInstalledApps()
         }
     }
+
+    /** 坐标类操作所需的屏幕宽度（惰性获取，避免只读操作额外触发快照） */
+    private suspend fun screenWidth(channel: Channel): Int =
+        router.snapshot(forced = channel).screen.width.takeIf { it > 0 } ?: 1080
 }

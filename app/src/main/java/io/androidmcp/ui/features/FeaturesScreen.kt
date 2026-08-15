@@ -119,6 +119,8 @@ fun FeaturesScreen(app: AppContainer, modifier: Modifier = Modifier) {
                                     try {
                                         app.benchmark.run()
                                         AppLogger.log("INFO", "Benchmark", "benchmark completed")
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
                                     } finally {
