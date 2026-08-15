@@ -44,7 +44,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | 依赖 | 版本 | 原因 |
 |---|---|---|
 | kotlin | 2.4.0 | Ktor 3.5.2 传递依赖将 stdlib 解析到 2.4.0，编译器不得低于 stdlib |
-| shizuku | 13.1.0 | `Shizuku.newProcess` 自 13.1.2 起被移除；13.1.5 仅剩 AIDL 私有绕过（不可取） |
+| shizuku | 13.1.0 | `Shizuku.newProcess` 自 13.1.2 起被移除；13.1.5 仅剩 AIDL 私有绕过（不可取）。**API 库可长期锁定**：daemon（服务端）可用任意 13.x 版本含 thedjchi fork，协议兼容 |
 | mcpSdk | 0.15.0 | `mcpStreamableHttp`/`Server.addTool`/`removeTool` 均为该版本 API |
 | gradle wrapper | 8.10.2 | 与 AGP 8.7.3 配套 |
 | 其他 | — | Compose BOM 2024.12.01、Ktor 3.5.2、AGP 8.7.3 |
@@ -71,6 +71,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | `mobile-next/mobile-mcp` | 最成熟的 mobile MCP（iOS+Android，ADB 架构，accessibility-first） |
 | `CursorTouch/Android-MCP` | Python+ADB，快照压缩参考（只提可点击元素） |
 | `danielealbano/android-remote-control-mcp` | 跑在手机上的 MCP（Ktor+Netty，57 工具，token 优化思路）——同类最强参考 |
+| `thedjchi/Shizuku`（fork） | 官方 Shizuku 的增强 fork（Android 17/联发科/Android TV 修复）；daemon 侧可直接替换使用（API 协议兼容），API 库勿迁（newProcess 已移除，无 Maven 制品，工具链 AGP 9 连锁） |
 | `AlexGladkov/claude-in-mobile` | "Like Claude in Chrome but for mobile" |
 | `niki914/agentic-nexus` | 手机原生 agent（Accessibility/Root/Shizuku） |
 | `JuanCF/scrcpy-mcp`、`mikepenz/adbfriend` | ADB/scrcpy 视觉方案 |

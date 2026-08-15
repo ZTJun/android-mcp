@@ -51,7 +51,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ### 首次配置（App 内引导）
 
 1. 首启引导：开启**辅助功能**（实时 UI 树 + 手势）
-2. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（无线调试或 root 启动），用于 shell 级操作
+2. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（无线调试或 root 启动），用于 shell 级操作。Android 17/联发科/Android TV 设备推荐使用 [thedjchi fork](https://github.com/thedjchi/Shizuku) 版 Shizuku（daemon 侧增强，与本 App 的 API 依赖协议兼容）
 3. 生成**访问令牌**——所有 MCP 调用必须携带
 
 ### 启动服务
