@@ -215,112 +215,7 @@ git commit -m "feat: 图标统一 outlined（Material Symbols XML），移除 ma
 
 ---
 
-### Task 4: Switch thumb 对号/叉号（系统一致性）
-
-**Files:**
-- Create: `app/src/main/res/drawable/ic_check.xml`、`app/src/main/res/drawable/ic_close.xml`
-- Create: `app/src/main/java/io/androidmcp/ui/components/M3Switch.kt`
-- Modify: `app/src/main/java/io/androidmcp/ui/server/ServerScreen.kt`、`app/src/main/java/io/androidmcp/ui/features/FeaturesScreen.kt`、`app/src/main/java/io/androidmcp/ui/logs/LogsScreen.kt`（全部 Switch 调用替换）
-
-**Interfaces:**
-- Consumes: outlined 图标资源（Task 3 流程）
-- Produces: `io.androidmcp.ui.components.M3Switch`（签名与 material3 `Switch` 一致：`checked, onCheckedChange, modifier, enabled, colors, interactionSource, thumbContent`，默认 thumb 内含 check/close 图标）；全局 9 处 Switch 替换
-
-> API 实证（material3-1.4.0 AAR）：`Switch(checked, onCheckedChange, modifier, thumbContent, enabled, colors, interactionSource, ...)`——thumbContent 为第 4 参数；`SwitchDefaults.getIconSize()` = 16.dp。
-
-- [ ] **Step 1: 拉取 check/close 图标**
-
-```bash
-base="https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android"
-for n in check close; do
-  curl -sSL "$base/$n/materialsymbolsoutlined/${n}_24px.xml" -o "app/src/main/res/drawable/ic_${n}.xml"
-done
-```
-
-删除 `android:tint="?attr/colorControlNormal"` 行（若存在）。
-
-- [ ] **Step 2: 新建 M3Switch 组件**
-
-`app/src/main/java/io/androidmcp/ui/components/M3Switch.kt`：
-
-```kotlin
-package io.androidmcp.ui.components
-
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchColors
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import io.androidmcp.R
-
-/**
- * Switch 视觉与系统一致（spec「系统一致性例外」）：
- * thumb 内含对号（开）/叉号（关）图标，material3 1.4.0 无内置，用 thumbContent 自绘。
- */
-@Composable
-fun M3Switch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    colors: SwitchColors = SwitchDefaults.colors(),
-    interactionSource: MutableInteractionSource? = null,
-    thumbContent: (@Composable () -> Unit)? = null,
-) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-        thumbContent = thumbContent ?: {
-            Icon(
-                painter = if (checked) {
-                    painterResource(R.drawable.ic_check)
-                } else {
-                    painterResource(R.drawable.ic_close)
-                },
-                contentDescription = null,
-                modifier = Modifier.size(SwitchDefaults.IconSize),
-                tint = if (checked) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        },
-    )
-}
-```
-
-- [ ] **Step 3: 全局替换 9 处 Switch 调用**
-
-`import androidx.compose.material3.Switch` → `import io.androidmcp.ui.components.M3Switch`（或函数名直接改 `M3Switch(...)`），调用参数不变。位置：
-- `ServerScreen.kt`：服务器开关（1）
-- `FeaturesScreen.kt`：动态取色、调试模式、免令牌 MCP、免令牌日志、局域网 HTTPS、界面过渡动画（6）
-- `LogsScreen.kt`：日志服务、自动刷新（2）
-
-- [ ] **Step 4: 构建 + 单测**
-
-Run: `./gradlew :app:assembleDebug :app:testDebugUnitTest`
-Expected: BUILD SUCCESSFUL；模拟器验证开关 thumb 内图标：开=对号（onPrimary 色）、关=叉号（onSurfaceVariant 色）、disabled 态可见性
-
-- [ ] **Step 5: 提交**
-
-```bash
-git add app/src/main/res/drawable/ic_check.xml app/src/main/res/drawable/ic_close.xml app/src/main/java/io/androidmcp/ui/components/M3Switch.kt app/src/main/java/io/androidmcp/ui
-git commit -m "feat: Switch thumb 对号/叉号（与系统开关视觉一致，M3Switch 组件）"
-```
-
----
-
-### Task 5: D3 Tab 重命名 + Server 页文案（D2 部分）
+### Task 4: D3 Tab 重命名 + Server 页文案（D2 部分）
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/ui/MainScreen.kt`
@@ -359,7 +254,7 @@ git commit -m "feat: Server Tab 重命名为 MCP + Server 页选项文案名词�
 
 ---
 
-### Task 6: A1 DeviceScreen 嵌套卡修复 + 文案
+### Task 5: A1 DeviceScreen 嵌套卡修复 + 文案
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/ui/device/DeviceScreen.kt`
@@ -412,7 +307,7 @@ git commit -m "feat: a11y 断连提示改用 InlineAlert（消除卡片嵌套）
 
 ---
 
-### Task 7: A2 功能矩阵去卡 + 动画开关 + 文案
+### Task 6: A2 功能矩阵去卡 + 动画开关 + 文案
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/core/settings/SettingsRepository.kt`
@@ -533,7 +428,7 @@ git commit -m "feat: 功能矩阵去卡片化 + 外观新增界面过渡动画�
 
 ---
 
-### Task 8: D1 日志页重设计
+### Task 7: D1 日志页重设计
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/ui/logs/LogsScreen.kt`
@@ -632,7 +527,7 @@ git commit -m "feat: 日志页卡片式重设计（显示设置卡/Radio 行数�
 
 ---
 
-### Task 9: A5 Onboarding 等宽 + 条件过渡动画
+### Task 8: A5 Onboarding 等宽 + 条件过渡动画
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/ui/onboarding/OnboardingScreen.kt`
@@ -722,7 +617,7 @@ git commit -m "feat: Onboarding token 等宽 + 可配置页面过渡动画（Ani
 
 ---
 
-### Task 10: 文档更新
+### Task 9: 文档更新
 
 **Files:**
 - Modify: `docs/UI-GUIDELINES.md`
@@ -741,7 +636,7 @@ git commit -m "feat: Onboarding token 等宽 + 可配置页面过渡动画（Ani
 - 第 1 节能力边界表：删除"FilledCard 自封装"行，改为"官方 FilledCard/InlineAlert（1.4.0 可用）"
 - 第 5 节逐屏模板：`Server` → `MCP`；日志页结构更新（服务开关行 + 端点卡 + 显示设置卡 + 列表）
 - 第 7 节图标政策：统一 outlined；material-icons-core 已移除；Back/ChevronRight 手工 vector 用 `android:autoMirrored`
-- 第 6 节组件用法：补充内联提示条（Surface errorContainer，替代卡片内嵌错误块，1.4.0 无 InlineAlert）；**Switch 一律用 `ui/components/M3Switch.kt`（thumb 对号/叉号，系统一致性例外）**；页面过渡动画开关说明
+- 第 6 节组件用法：补充 InlineAlert（内联提示，替代卡片内嵌错误块）；页面过渡动画开关说明
 
 - [ ] **Step 2: AGENTS.md**
 
@@ -757,7 +652,7 @@ git commit -m "docs: MD3 规范版本锚定（material3 1.4.0）与逐页模板/
 
 ---
 
-### Task 11: 全量验证
+### Task 10: 全量验证
 
 **Files:** 无（验证）
 
