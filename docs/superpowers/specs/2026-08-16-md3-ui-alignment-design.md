@@ -38,6 +38,22 @@
 - `CardDefaults.filledCardColors` 不存在 → 自封装继续用 `CardDefaults.cardColors`
 - SegmentedButton（SingleChoiceSegmentedButtonRowScope + itemShape）✓ 兼容；LinearProgressIndicator ✓（7 重载）；CenterAlignedTopAppBar ✓
 
+**官方规范核对（2026-08-16，material3 1.4.0 AAR token 字节码 + m3.material.io 文档）**：
+
+| 项 | 官方值 | 项目现状/计划 | 结论 |
+|---|---|---|---|
+| Filled Card 容器 | SurfaceContainerHighest | 自封装改此值 | 已对齐 |
+| NavigationBar 容器 | SurfaceContainer | 组件默认（未显式设色） | 已对齐 |
+| NavigationBar 选中指示器 | SecondaryContainer | 组件默认 | 已对齐 |
+| SegmentedButton 选中容器 | SecondaryContainer | 组件默认 | 已对齐 |
+| Elevated Card 容器 | SurfaceContainerLow | 组件默认 | 已对齐 |
+| Outlined Card 容器/边框 | Surface / Outline | 未使用 OutlinedCard | 不涉及 |
+| Typography baseline 15 | 1.3.1==1.4.0（float 常量零差异） | Type.kt 显式写出 | 已对齐 |
+| Shapes 5 级 | 1.3.1==1.4.0（零差异） | Shapes.kt 4/8/12/16/28 | 已对齐 |
+| Expressive 新增 token（emphasized 字体/20/32/48dp 形状） | 1.4.0 已内置字段但组件默认不用 | 不跟随（基线锚定） | 决策记录 |
+| 图标风格 | Outlined 为官方推荐默认 | 统一 outlined | 已对齐 |
+| Motion | Expressive 起物理系统取代 duration 方案 | fade 160ms 属旧规范可接受范围 | 决策记录 |
+
 风险：material3 1.4.0 个别 API deprecation/破坏（SegmentedButton 等）→ 编译验证就地处理。
 约束：改 `libs.versions.toml` 后必须全量 clean 构建（AGENTS.md 铁律）。
 
@@ -91,7 +107,6 @@ FilterChip（筛选语义，单选视图选项不合适且无说明）→ **Radi
 ### B 类（选定/跳过）
 
 - **做（可配置）**：页面切换过渡动画——**外观设置新增「界面过渡动画」开关（默认关闭）**；开启时 MainScreen 内容切换走 AnimatedContent fade 160ms，关闭时直接切换（保持现状行为）
-- **做（系统一致性例外，用户决策）**：**Switch thumb 内显示对号（开）/叉号（关）**——用户观察的系统开关样式。material3 1.4.0 的 Switch 无内置图标（实证 API：`Switch(..., thumbContent, ...)` + `SwitchDefaults.getIconSize()`=16dp），用 `thumbContent` 自绘：checked → check 图标（tint onPrimary）、unchecked → close 图标（tint onSurfaceVariant）。自封装 `ui/components/M3Switch.kt` 一处定义，全局 9 处 Switch 调用替换。**此例外仅覆盖 Switch thumb 图标视觉，不改变其余 baseline 锚定**
 - **跳过（写入决策记录）**：TopAppBar 滚动收缩（顶层页面少、收益低）；功能矩阵全选父 checkbox（UI-GUIDELINES 标"可选"，范围克制不引入）
 
 ## 4. 文档更新
