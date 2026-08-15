@@ -1,5 +1,10 @@
 package io.androidmcp.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -11,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,26 +102,42 @@ fun MainScreen(app: AppContainer) {
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
-        when (selected) {
-            0 -> ServerScreen(app, contentModifier)
-            1 -> DeviceScreen(app, contentModifier)
-            2 -> FeaturesScreen(
-                app = app,
-                modifier = contentModifier,
-                showTickerDebug = featuresShowTickerDebug,
-                onShowTickerDebugChange = { featuresShowTickerDebug = it },
-            )
-            3 -> LogsScreen(
-                app = app,
-                modifier = contentModifier,
-                lineChoice = logLineChoice,
-                onLineChoiceChange = { logLineChoice = it },
-                customInput = logCustomInput,
-                onCustomInputChange = { logCustomInput = it },
-                autoRefresh = logAutoRefresh,
-                onAutoRefreshChange = { logAutoRefresh = it },
-            )
-            else -> AboutScreen(contentModifier)
+        val uiAnimations by app.settings.uiAnimations.collectAsState(initial = false)
+        if (uiAnimations) {
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(160))
+                },
+                label = "tab-switch",
+            ) { tab ->
+                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, featuresShowTickerDebug, { featuresShowTickerDebug = it })
+            }
+        } else {
+            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, featuresShowTickerDebug, { featuresShowTickerDebug = it })
         }
+    }
+}
+
+@Composable
+private fun TabContent(
+    selected: Int,
+    modifier: Modifier,
+    app: AppContainer,
+    logLineChoice: String,
+    onLogLineChoiceChange: (String) -> Unit,
+    logCustomInput: String,
+    onLogCustomInputChange: (String) -> Unit,
+    logAutoRefresh: Boolean,
+    onLogAutoRefreshChange: (Boolean) -> Unit,
+    featuresShowTickerDebug: Boolean,
+    onFeaturesShowTickerDebugChange: (Boolean) -> Unit,
+) {
+    when (selected) {
+        0 -> ServerScreen(app, modifier)
+        1 -> DeviceScreen(app, modifier)
+        2 -> FeaturesScreen(app, modifier, featuresShowTickerDebug, onFeaturesShowTickerDebugChange)
+        3 -> LogsScreen(app, modifier, logLineChoice, onLogLineChoiceChange, logCustomInput, onLogCustomInputChange, logAutoRefresh, onLogAutoRefreshChange)
+        else -> AboutScreen(modifier)
     }
 }
