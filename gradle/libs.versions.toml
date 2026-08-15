@@ -1,7 +1,7 @@
 [versions]
 agp = "8.7.3"
 kotlin = "2.4.0"
-composeBom = "2024.12.01"
+composeBom = "2025.08.01"
 activityCompose = "1.9.3"
 lifecycle = "2.8.7"
 datastore = "1.1.1"
@@ -18,7 +18,7 @@ junit = "4.13.2"
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3", version = "1.4.0" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }

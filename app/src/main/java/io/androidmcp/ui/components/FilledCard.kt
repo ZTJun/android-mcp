@@ -10,15 +10,15 @@ import androidx.compose.ui.Modifier
 
 /**
  * FilledCard（subtle 分组卡片）。
- * material3 1.3.x 尚无 FilledCard 组件（1.4.0 才加入，项目 BOM 锁定 1.3.1），
- * 按 M3 规范实现：容器色 = surfaceVariant（与官方 FilledCardTokens 一致）。
+ * material3 1.4.0 尚无 FilledCard 组件（1.5.0 才加入），
+ * 按 M3 规范实现：容器色 = surfaceContainerHighest（与官方 FilledCardTokens 一致）。
  * 用法与 Card 相同；需自定义颜色（如 errorContainer）时用 CardDefaults.cardColors 覆盖。
  */
 @Composable
 fun FilledCard(
     modifier: Modifier = Modifier,
     colors: CardColors = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
