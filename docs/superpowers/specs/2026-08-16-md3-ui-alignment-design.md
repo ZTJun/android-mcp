@@ -46,6 +46,7 @@
 | A3 | LogsScreen | 裸 `Row(Text+Switch)` 自动刷新行 | ListItem（headline=自动刷新，supporting=「开启后：日志列表自动更新」，trailing=Row{刷新按钮+Switch}） |
 | A4 | 图标 | core filled（Settings/Info/Refresh/Lock/Build/Back/ChevronRight）与手工 outlined 混用 | 统一 **outlined**：7 个新 Material Symbols XML（剥 `android:tint` 行；Back/ChevronRight 加 `android:autoMirrored="true"` 保 RTL）；McpIcons 全走 painterResource |
 | A5 | Onboarding | token 展示 bodyLarge 无等宽 | 加 `FontFamily.Monospace`（bodySmall）防溢出 |
+| A6 | MainActivity | 系统导航栏被 enableEdgeToEdge 默认 DefaultDarkScrim 叠加（固定 20% 黑纱，像素实测 NavigationBar 容器 (31,31,35)→系统栏区 (26,29,33)），不随主题染色 | `enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))`——系统栏区显示 NavigationBar 容器色（动态 surfaceContainer），完全同步主题；API 35+ 由系统对比度保护兜底 |
 
 ### D1 日志页重设计（卡片式 + 选项说明明确化）
 
@@ -72,6 +73,7 @@ FilterChip（筛选语义，单选视图选项不合适且无说明）→ **Radi
 - 功能页：「免 token」→「免令牌验证」；现有「开启后：…」句式保持；逐条核查 supporting 动词开头
 - Server 页：「访问令牌」→「访问令牌」（名词 ✓）；「重新生成」→「重新生成令牌」；「监听信息」→「监听地址」
 - 设备页：「当前前台」→「当前应用」
+- 外观 Section 新增：ListItem「界面过渡动画」supporting=「开启后：切换页面时显示淡入淡出动画」trailing Switch（新设置键 `ui_animations`，默认关，distinctUntilChanged 约定）
 - 实施时按规范逐条审查全部设置行标签与说明
 
 ### D3 "Server" Tab → "MCP" Tab
@@ -82,7 +84,7 @@ FilterChip（筛选语义，单选视图选项不合适且无说明）→ **Radi
 
 ### B 类（选定/跳过）
 
-- **做**：页面切换过渡动画（MainScreen 内容 AnimatedContent fade 160ms）
+- **做（可配置）**：页面切换过渡动画——**外观设置新增「界面过渡动画」开关（默认关闭）**；开启时 MainScreen 内容切换走 AnimatedContent fade 160ms，关闭时直接切换（保持现状行为）
 - **跳过（写入决策记录）**：TopAppBar 滚动收缩（顶层页面少、收益低）；功能矩阵全选父 checkbox（UI-GUIDELINES 标"可选"，范围克制不引入）
 
 ## 4. 文档更新
