@@ -1,5 +1,6 @@
 package io.androidmcp.ui.server
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ElevatedCard
 import io.androidmcp.ui.components.FilledCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -22,11 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
@@ -81,6 +88,9 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val fingerprint by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { app.tlsCert.fingerprint() }
     }
+    // 安全信息分区展开状态：仅页面内记忆，离开页面回折叠（隐私默认）
+    var fingerprintExpanded by rememberSaveable { mutableStateOf(false) }
+    var tokenExpanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -143,62 +153,65 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         Text("绑定: $bindLabelText", style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+            }
+        }
+
+        // 安全信息：证书指纹 + 访问令牌合并（点击展开，disclosure 无障碍模式）
+        FilledCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecretSection(
+                    title = "证书指纹",
+                    expanded = fingerprintExpanded,
+                    onToggle = { fingerprintExpanded = !fingerprintExpanded },
+                    placeholder = "点按显示",
+                ) {
+                    val fp = fingerprint
+                    if (fp != null) {
+                        SelectionContainer {
+                            Text(
+                                fp,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
                         Text(
-                            "证书指纹 (SHA-256)",
-                            style = MaterialTheme.typography.bodySmall,
+                            "（证书未生成）",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val fp = fingerprint
-                        if (fp != null) {
-                            SelectionContainer {
-                                Text(
-                                    fp,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                    }
+                }
+                HorizontalDivider()
+                SecretSection(
+                    title = "访问令牌",
+                    expanded = tokenExpanded,
+                    onToggle = { tokenExpanded = !tokenExpanded },
+                    placeholder = "点按显示",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            token.ifBlank { "（未生成）" },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        )
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                app.settings.setAccessToken(app.settings.generateToken())
+                                AppLogger.log("INFO", "Server", "token rotated")
                             }
-                        } else {
-                            Text(
-                                "（证书未生成）",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        }) {
+                            Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text("重新生成令牌")
                         }
                     }
                 }
             }
         }
 
-        // 访问令牌：FilledCard + 破坏性动作（重新生成）OutlinedButton 放卡内
-        FilledCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        McpIcons.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text("访问令牌", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                }
-                Text(token.ifBlank { "（未生成）" }, style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        app.settings.setAccessToken(app.settings.generateToken())
-                        AppLogger.log("INFO", "Server", "token rotated")
-                    }
-                }) {
-                    Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text("重新生成令牌")
-                }
-            }
-        }
-
-        // 扫码接入：FilledCard（三档位共用一张卡，标题统一；档位小字在标题与二维码之间，
-        // 各档位注释在二维码下方按状态显示/隐藏）
+        // 扫码接入：FilledCard（三档位共用一张卡，标题统一；档位注释在二维码下方按状态显示/隐藏）
         if (token.isNotBlank()) {
             val qrIp = if (effectiveHost == SettingsRepository.BIND_LOCALHOST) "127.0.0.1" else lanIp
             FilledCard(Modifier.fillMaxWidth()) {
@@ -217,11 +230,6 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                         Spacer(Modifier.size(8.dp))
                         Text("扫码接入", style = MaterialTheme.typography.titleMedium)
                     }
-                    Text(
-                        "监听地址：$bindLabelText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     val qrContent = ServerEndpoint.qrContent(
                         tlsEnabled = lanTls,
                         ip = qrIp,
@@ -255,6 +263,44 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** 安全信息分区：标题持久显示、点击展开/收起（disclosure 无障碍模式） */
+@Composable
+private fun SecretSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    placeholder: String,
+    content: @Composable () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .semantics { stateDescription = if (expanded) "已展开" else "已收起" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Icon(
+                if (expanded) McpIcons.ExpandLess else McpIcons.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (expanded) {
+            Spacer(Modifier.height(4.dp))
+            content()
+        } else {
+            Text(
+                placeholder,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

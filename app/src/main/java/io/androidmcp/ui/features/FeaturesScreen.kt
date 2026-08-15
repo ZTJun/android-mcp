@@ -246,7 +246,13 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
         )
         ListItem(
             headlineContent = { Text("MCP 端点") },
-            supportingContent = { Text("开启后：MCP 端点免 Bearer token 验证") },
+            supportingContent = {
+                if (noTokenMCP) {
+                    Text("MCP 端点无需 Bearer Token 验证", color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text("MCP 端点需要 Bearer Token 验证")
+                }
+            },
             trailingContent = {
                 Switch(
                     checked = noTokenMCP,
@@ -257,7 +263,13 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
         )
         ListItem(
             headlineContent = { Text("日志端点") },
-            supportingContent = { Text("开启后：日志端点免 Bearer token 验证") },
+            supportingContent = {
+                if (noTokenLogs) {
+                    Text("日志端点无需 Bearer Token 验证", color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text("日志端点需要 Bearer Token 验证")
+                }
+            },
             trailingContent = {
                 Switch(
                     checked = noTokenLogs,
@@ -316,7 +328,13 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
 
         ListItem(
             headlineContent = { Text("局域网 HTTPS（自签证书）") },
-            supportingContent = { Text("开启后：局域网服务走 TLS（自签证书，指纹见 Server Tab）；关闭则退回明文 HTTP") },
+            supportingContent = {
+                if (lanTls) {
+                    Text("局域网服务使用 TLS 加密传输")
+                } else {
+                    Text("局域网服务使用明文 HTTP，token 可被嗅探", color = MaterialTheme.colorScheme.error)
+                }
+            },
             trailingContent = {
                 Switch(
                     checked = lanTls,
@@ -330,15 +348,6 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
                 )
             },
         )
-
-        if (bindChoice != 0 && !lanTls) {
-            Text(
-                "局域网 HTTP 明文：token 可被嗅探",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
 
         if (warnNoAuth) {
             Text(
