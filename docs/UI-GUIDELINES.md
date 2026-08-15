@@ -110,19 +110,21 @@ val scheme = when {
 ## 5. 页面结构规范（逐屏模板）
 
 通用：顶层 5 Tab 由 MainScreen 装配，页面契约 `(app: AppContainer, modifier: Modifier) -> Unit` 不变。
+Tab 顺序：**MCP / 设备 / 功能 / 日志 / 设置**（设置最右）；除设置 Tab 外所有 Tab 的 AppBar 右上角放「设置」齿轮全局入口；日志 Tab 右上角另有「刷新」action。
 
 | 页面 | 结构 |
 |---|---|
-| **所有顶层 Tab** | `CenterAlignedTopAppBar`（titleLarge、居中）+ NavigationBar 5 目的地（现状合规，保留）；AppBar 不换行 |
-| **MCP** | AppBar（≤1 action）；状态总览 **ElevatedCard**（开关行 + primaryContainer/errorContainer 状态徽标）；监听信息/访问令牌/二维码三张 **FilledCard** 分组；破坏性动作（重新生成令牌）用 **OutlinedButton 放卡内**（不放 AppBar）；指纹用 bodySmall + Monospace + SelectionContainer（保留） |
-| **设备** | 无 AppBar：headlineMedium 大标题 + **FilledCard 指标卡**（数值 titleLarge + 单位 labelSmall）+ 通道健康状态徽标 |
-| **功能** | AppBar + Section 分节（「外观」「调试」「功能矩阵」「基准测试」）：调试开关组 = **ListItem 行 + trailing Switch**（文案句式「开启后：…」）；功能矩阵 = checkbox 网格（保留，属多选语义）+ 可选全选父 checkbox；基准测试卡 = FilledCard |
-| **日志** | AppBar；**服务开关行**（ListItem + Switch，不用卡片）+ **端点卡**（FilledCard，服务开启时显示）+ **显示设置卡**（FilledCard：行数 Radio + 自定义输入 + 自动刷新/刷新按钮）+ **日志列表** LazyColumn（保留 `semantics(mergeDescendants = true)` 与唯一键） |
-| **关于** | AppBar + 居中内容（版本信息/链接用 TextButton） |
+| **所有顶层 Tab** | `CenterAlignedTopAppBar`（titleLarge、居中）+ NavigationBar 5 目的地；AppBar 不换行 |
+| **MCP** | AppBar（≤1 action）；状态总览 **ElevatedCard**（开关行 + primaryContainer/errorContainer 状态徽标）；监听地址卡（FilledCard：URL + 「绑定: X」按档位）；**安全信息卡**（FilledCard：证书指纹/访问令牌两分区，HorizontalDivider 分隔，标题持久显示、点击展开/收起，disclosure 无障碍：stateDescription + chevron，折叠内容不渲染）；**扫码接入卡**（FilledCard：标题统一「扫码接入」，注释按档位复读「局域网 HTTPS」设置项警告：仅本机=「当前仅绑定本机（127.0.0.1），其他设备无法访问该地址」/TLS 开=「局域网服务使用 TLS 加密传输」/TLS 关=「局域网服务使用明文 HTTP，token 可被嗅探」error） |
+| **设备** | AppBar + **基准测试卡**（最上方，FilledCard：Speed 图标 + 重新测试按钮 + 各操作双通道延迟表）+ 设备信息/通道健康（a11y 断连横幅 errorContainer 深链）/当前应用三张 FilledCard；通道状态 2s ticker 刷新 |
+| **功能** | AppBar + **功能矩阵页**（ui/matrix/MatrixScreen.kt）：描述文案 titleMedium、无标点、手动换行（「勾选启用的通道实现\n均不勾选则该功能不暴露为 MCP 工具」）；9 行 × 2 通道 Checkbox；**勾选不可用通道时**：a11y 读实时连接态、shizuku 异步 refreshState → Snackbar（辅助功能未开启 / Shizuku 未运行 / Shizuku 未授权）+「去开启」转跳设备 Tab，**不误勾选**；SnackbarHost 底部 |
+| **设置** | AppBar + Section 分节（「外观」「调试」「节拍器调试」「关于」）：设置行 = **ListItem + trailing Switch**（文案按状态双态：动态取色「跟随壁纸取色/使用基线配色方案」、界面过渡动画「显示/无过渡动画」、调试模式「选项生效/不可用」；安全类开关开态红字：MCP/日志端点「无需 Bearer Token 验证」、TLS 关「明文 HTTP，token 可被嗅探」）；监听地址三档 SegmentedButton + 档位注释（仅本机地址可访问/局域网内设备可访问/公共网络危险红字）；「关于本应用」入口 → 关于子页 |
+| **日志** | AppBar（右上角刷新 action）；**服务开关行**（ListItem + Switch，不用卡片）+ **端点卡**（FilledCard，服务开启时显示）+ **显示设置卡**（FilledCard：行数 SegmentedButtons 100/500/1000/自定义 + 自定义输入框 + HorizontalDivider + 自动刷新 ListItem）+ **日志列表** LazyColumn（保留 `semantics(mergeDescendants = true)` 与唯一键；底部 padding 避让 Snackbar） |
+| **关于（子页）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ BackHandler；居中内容（App 图标 Bitmap 绘制 + 版本 + License） |
 | **首启引导** | 无 AppBar 全屏向导（规范见 5.1）；进度指示 + 主按钮 Filled（完成/下一步）、次按钮 FilledTonal（下一步）、最低 Text（跳过） |
-| **二级页（节拍器调试）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ 返回；设置行用 **SegmentedButton 单选行**（日志策略：关闭/每次/仅首次）/ **OutlinedTextField 数字输入**（刷新间隔）/ switch 行（Seal 模板：Scaffold + topBar + LazyColumn + Preference 行组件） |
+| **二级页（节拍器调试）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ 返回 + BackHandler；设置行用 **SegmentedButton 单选行**（日志策略：关闭/每次/仅首次）/ **OutlinedTextField 数字输入**（刷新间隔）/ switch 行（Seal 模板：Scaffold + topBar + LazyColumn + Preference 行组件） |
 
-> 设备页无 AppBar：M3 无 dashboard 模式专页，依据 = app-bars guidance「AppBar 用于提供导航/操作（可选）」+ typography 角色（headline 用于无 AppBar 页面标题）。
+> 设置 Tab 自身不显示齿轮入口；设置页子页（节拍器/关于）显示时隐藏顶层 AppBar 防双栏。
 
 ### 5.1 引导页（Onboarding）规范
 
@@ -146,6 +148,8 @@ val scheme = when {
 - **InlineAlert（内联提示条）**：material3 1.4.0 无官方组件（1.5.0 才有）→ 用 `Surface(errorContainer)` + 文案 实现（设备页 a11y 断连横幅），替代卡片内嵌错误块
 - **页面过渡动画开关**：Tab 切换默认无动画；功能页「外观」Section 开关（`uiAnimations`，默认关）开启后 MainScreen 用 `AnimatedContent` fade 160ms
 - **状态行**：Section 标题 titleMedium；列表分组用 gap 或 divider 二选一
+- **开关注释规范**：所有 Switch/Checkbox 的 supporting 文案**按状态双态**（开/关各一句，中性色）；安全类开关（免 token、TLS 明文）开态用 error 红字；多处出现的同类状态警告**复读同一文案**（如扫码卡注释复读「局域网 HTTPS」设置项警告），不新增语义变体；开关行内不要重复其它行的警告
+- **通道监测引导**：勾选未启用通道时异步监测（a11y 读连接态、shizuku refreshState），Snackbar +「去开启」转跳设备 Tab，不误勾选
 - **设置类页面**（来源：<https://material.io/archive/guidelines/patterns/settings.html>）：Section 标题须具体（避免「Other/其他」类）；设置说明以动词开头描述开启后效果（「开启后：…」句式）；标签用名词（忌 Set/Change/Manage 类通用动词）；分组用 gap 不用逐条 divider
 - 既有约定必须保留：LazyColumn `semantics(mergeDescendants = true)`、`collectAsState(initial)`、LazyColumn 唯一键、error 红字、页面插线契约
 

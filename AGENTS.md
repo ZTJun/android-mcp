@@ -107,14 +107,13 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
 - **安全**：局域网 TLS（打包 Conscrypt + 自签 PKCS12，默认开、可关退回明文）＋ Server Tab 证书指纹展示 + 二维码 token 传参（`?token=` 仅 TLS 放行）+ `scripts/mcp.py` 支持 https/指纹 pinning/URL token
 - **体验**：MD3 逐屏重构（动态取色+固定回退、CenterAlignedTopAppBar、卡片层级、引导页 Self-Select 规范）+ 图标瘦身（弃 material-icons-extended，APK 84→54MB）+ a11y 建树链路重构（EventGate 分级/防抖/后台建树/自包过滤/预取——根治滚动自卡，最坏帧 335ms→32ms）+ mcp.py RAW 输出模式
-- **UI**：MD3 全量审计对齐（版本锚定 material3 1.4.0、逐页模板修补、图标统一全 outlined、日志页重设计、系统导航栏染色）
+- **UI**：MD3 全量审计对齐（版本锚定 material3 1.4.0、逐页模板修补、图标统一全 outlined、日志页重设计、系统导航栏染色）；ReLayout 系列：5 Tab 结构（MCP/设备/功能/日志/设置，设置最右；功能矩阵独立成页、关于并入设置子页）、安全信息卡（指纹/令牌点击展开，disclosure 无障碍）、矩阵 Checkbox 通道监测 + Snackbar「去开启」转跳设备页、开关注释全量状态化（安全类红字）、基准测试迁设备页顶部、扫码卡注释按档位复读 TLS 设置项警告
 
 ### 剩余目标（v1.1 候选）
 
-- **短期改进**：“Server” Tab 中二维码消失；“关于” Tab 加入 App Icon
 - **MCP 技能扩展**：参考同类项目，完善 MCP server 功能，提供更多 MCP Skills [参考]<https://raw.githubusercontent.com/danielealbano/android-remote-control-mcp/refs/heads/main/docs/MCP_TOOLS.md>
-- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）——。，全 pull 是架构级下一步，不急于实施
+- **可观测性**：MCP Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
 - **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收）
-- **a11y 全 pull 模型（后续方向）**：消除"无人消费的建树"——事件只 bump 版本、树仅在快照请求时建（带 TTL 缓存）、WaitForElement 事件阶段改 tick 驱动内部 pull
+- **a11y 全 pull 模型（后续方向）**：消除"无人消费的建树"——事件只 bump 版本、树仅在快照请求时建（带 TTL 缓存）、WaitForElement 事件阶段改 tick 驱动内部 pull（架构级下一步，不急于实施）
 - **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）
