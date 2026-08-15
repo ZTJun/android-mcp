@@ -19,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.service.McpServerLauncher
@@ -33,16 +32,15 @@ import kotlinx.coroutines.flow.first
 
 private class Tab(
     val label: String,
-    val vectorIcon: ImageVector? = null,
-    val painterIcon: (@Composable () -> Painter)? = null,
+    val painterIcon: @Composable () -> Painter,
 )
 
 private val tabs = listOf(
-    Tab("Server", painterIcon = { McpIcons.ServerTab }),
-    Tab("设备", painterIcon = { McpIcons.DeviceTab }),
-    Tab("功能", vectorIcon = McpIcons.SettingsTab),
-    Tab("日志", painterIcon = { McpIcons.LogsTab }),
-    Tab("关于", vectorIcon = McpIcons.InfoTab),
+    Tab("Server") { McpIcons.ServerTab },
+    Tab("设备") { McpIcons.DeviceTab },
+    Tab("功能") { McpIcons.SettingsTab },
+    Tab("日志") { McpIcons.LogsTab },
+    Tab("关于") { McpIcons.InfoTab },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,12 +87,7 @@ fun MainScreen(app: AppContainer) {
                         selected = selected == index,
                         onClick = { selected = index },
                         icon = {
-                            val vector = tab.vectorIcon
-                            if (vector != null) {
-                                Icon(vector, contentDescription = tab.label)
-                            } else {
-                                Icon(tab.painterIcon!!(), contentDescription = tab.label)
-                            }
+                            Icon(tab.painterIcon(), contentDescription = tab.label)
                         },
                         label = { Text(tab.label) },
                     )
