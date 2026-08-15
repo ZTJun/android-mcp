@@ -36,7 +36,7 @@ private class Tab(
 )
 
 private val tabs = listOf(
-    Tab("Server") { McpIcons.ServerTab },
+    Tab("MCP") { McpIcons.ServerTab },
     Tab("设备") { McpIcons.DeviceTab },
     Tab("功能") { McpIcons.SettingsTab },
     Tab("日志") { McpIcons.LogsTab },

@@ -116,7 +116,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
         // 监听信息：FilledCard
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("监听信息", style = MaterialTheme.typography.titleMedium)
+                Text("监听地址", style = MaterialTheme.typography.titleMedium)
                 when {
                     effectiveHost == SettingsRepository.BIND_LOCALHOST -> {
                         Text("http://127.0.0.1:$port/mcp", style = MaterialTheme.typography.bodyLarge)
@@ -184,7 +184,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 }) {
                     Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("重新生成")
+                    Text("重新生成令牌")
                 }
             }
         }
