@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Process
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.tick.UiTicker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,7 @@ class AndroidMcpApp : Application() {
         if (processName != packageName) return
         instance = this
         AppLogger.init(this)
+        UiTicker.start()
         container = AppContainer(this)
         appScope.launch {
             try {

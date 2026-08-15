@@ -19,8 +19,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +32,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.a11y.A11yGuidance
 import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.core.tick.LogVerbosity
+import io.androidmcp.core.tick.SubscriberLogPolicy
+import io.androidmcp.core.tick.UiTicker
 
 @Composable
 fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
@@ -37,6 +44,29 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
     val shizukuAlive by app.shizuku.binderAlive.collectAsStateWithLifecycle()
     val shizukuPermission by app.shizuku.permissionGranted.collectAsStateWithLifecycle()
+
+    val deviceIntervalMs by app.settings.tickerDeviceIntervalMs.collectAsStateWithLifecycle(
+        initialValue = SettingsRepository.DEFAULT_DEVICE_INTERVAL_MS,
+    )
+    val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = "off")
+    val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = "off")
+
+    var channelTick by remember { mutableIntStateOf(0) }
+    // 间隔/打印策略变化 → 重新注册，设备页可见期间即时生效
+    DisposableEffect(deviceIntervalMs, deviceSuccessCode, deviceSkipCode) {
+        val registration = UiTicker.register(
+            "device-refresh",
+            intervalTicks = (deviceIntervalMs.coerceIn(1, 60000) / 10L).coerceAtLeast(1L),
+            logPolicy = SubscriberLogPolicy(
+                success = LogVerbosity.fromCode(deviceSuccessCode),
+                skip = LogVerbosity.fromCode(deviceSkipCode),
+            ),
+        ) {
+            app.shizuku.refreshState()
+            channelTick++
+        }
+        onDispose { registration.close() }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -56,7 +86,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("通道健康", style = MaterialTheme.typography.titleMedium)
                 ChannelRow("AccessibilityService", a11yConnected)
-                val a11yGuidance = remember(a11yConnected) {
+                val a11yGuidance = remember(a11yConnected, channelTick) {
                     A11yGuidance.shouldGuide(
                         enabledServicesRaw = Settings.Secure.getString(
                             context.contentResolver,

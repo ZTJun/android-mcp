@@ -46,11 +46,14 @@ class ShizukuManager(private val context: Context) {
         Shizuku.addRequestPermissionResultListener(requestPermissionListener)
     }
 
-    private fun refreshState() {
-        _binderAlive.value = Shizuku.pingBinder()
-        _permissionGranted.value =
+    /** 主动重查 binder 存活与授权状态（pingBinder + 权限重查，安全，Device Tab 周期调用） */
+    fun refreshState() {
+        // binder 从未收到（如 daemon 未启动的冷启动）时 pingBinder/checkSelfPermission 均会抛
+        _binderAlive.value = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        _permissionGranted.value = runCatching {
             if (Shizuku.isPreV11()) false
             else Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
     }
 
     fun pingBinder(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
