@@ -727,7 +727,7 @@ git commit -m "feat: Onboarding token 等宽 + 可配置页面过渡动画（Ani
 - 新增「规范版本锚定」章节（置于第 1 节之前或之内）：
   - 基线：Material 3 baseline，视觉快照 2024.12
   - 依赖：material3 **1.4.0**（Expressive 大重构前最后 stable；1.5.0 为 Expressive 系列仍 alpha，不跟随，记为未来候选）
-  - composeBom 2025.08.01（compose 1.8.3）
+  - composeBom 2025.08.01（compose 1.9.0）
 - 第 1 节能力边界表：删除"FilledCard 自封装"行，改为"官方 FilledCard/InlineAlert（1.4.0 可用）"
 - 第 5 节逐屏模板：`Server` → `MCP`；日志页结构更新（服务开关行 + 端点卡 + 显示设置卡 + 列表）
 - 第 7 节图标政策：统一 outlined；material-icons-core 已移除；Back/ChevronRight 手工 vector 用 `android:autoMirrored`

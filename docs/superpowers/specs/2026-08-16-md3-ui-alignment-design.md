@@ -21,14 +21,14 @@
 
 调研证据：
 - material3 版本线：1.3.1（2024-12）→ 1.3.2 → **1.4.0（2025-06，最后 stable）** → 1.5.0（Expressive 系列，至今 alpha26 未 stable）
-- material3 1.4.0 基于 compose 1.8.1/1.8.2 构建（POM 实证），与 BOM 2025.08.01（compose 1.8.3）兼容
+- material3 1.4.0 基于 compose 1.8.1/1.8.2 构建（POM 实证），与 BOM 2025.08.01（compose 1.9.0）兼容（向下兼容运行）
 - BOM 映射：2025.06.01→1.3.2；2025.07~09→1.3.2；**2025.10.00 起→1.4.0**（2025.12.01 仍 1.4.0）
 - 1.5.0（Expressive）视觉默认变化，属"新设计推荐"，**不跟随**；记为未来候选
 
 **依赖变更**：
 | 项 | 现值 | 目标值 | 理由 |
 |---|---|---|---|
-| composeBom | 2024.12.01 | **2025.08.01** | compose 1.8.3；compileSdk 35/AGP 8.7.3/Gradle 8.10.2 全兼容 |
+| composeBom | 2024.12.01 | **2025.08.01** | compose 1.9.0；compileSdk 35/AGP 8.7.3/Gradle 8.10.2 全兼容 |
 | material3 | BOM 映射 1.3.1 | **显式 1.4.0** | Expressive 前最后 stable；bug 修复与新 API |
 | material-icons-core | 1.7.8 | **移除依赖** | 全图标转 outlined 后无引用；APK 再瘦身 |
 
