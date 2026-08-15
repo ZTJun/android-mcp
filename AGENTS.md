@@ -81,7 +81,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 
 - **安全（最高优先）**：局域网 HTTP 无 TLS（token 可被嗅探）→ 自签 HTTPS 或隧道；绑定地址编辑 UI 与二维码 token 传参待实现
 - **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置
-- **体验**：日志页激活时 MCP 操作 360ms vs 245ms（AppLogger 每次 log 复制 2000 项 + LogsScreen 全量重组）→ 环形缓冲 + 增量更新；a11y 截图 <333ms 间隔必失败 code=3 → 高频截图被迫走 shizuku，可加截图节流/结果缓存；基准测试有副作用（状态栏滑动手势、音量键）；wait_for_element 最坏 2×timeout；Device Tab 通道状态在 a11y 崩溃后可能滞后
+- **体验**：日志页滑动卡顿已修复（根因：a11y 开启时 Compose LazyColumn 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实测单帧 47 次全量重布局/977 item 重组；`semantics(mergeDescendants=true)` 合并节点后降为 4 次/142 item，最坏帧 335ms→49ms。日志页 MCP 操作 360ms 惩罚也已消除）；剩 a11y 截图 <333ms 间隔必失败 code=3 → 高频截图被迫走 shizuku（T1 已加 380ms 节流，基本消除）；基准测试有副作用（状态栏滑动手势、音量键——T2 已改为只测只读操作）；wait_for_element 最坏 2×timeout（T3 已修复）；Device Tab 通道状态在 a11y 崩溃后可能滞后
 - **并发**：shizuku 命令串行化已随持久 shell 天然解决（shellLock）；剩 UiAutomation 单例提示；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
 - **健壮性**：进程被杀自动恢复、token 变更热更新（不重启 server）、a11y 断连引导（通知 + Device Tab 横幅深链）均已实现；剩 MCP 会话随 server 重启失效（host/port 变更、进程重启；客户端需自动重建）
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
