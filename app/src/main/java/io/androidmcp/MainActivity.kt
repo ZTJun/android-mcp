@@ -2,6 +2,7 @@ package io.androidmcp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -14,7 +15,13 @@ import io.androidmcp.ui.theme.AndroidMcpTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            navigationBarStyle = SystemBarStyle.auto(
+                lightScrim = android.graphics.Color.TRANSPARENT,
+                darkScrim = android.graphics.Color.TRANSPARENT,
+            ),
+        )
+        window.setNavigationBarContrastEnforced(false)
         setContent {
             val app = (applicationContext as AndroidMcpApp).container
             val onboarding by app.settings.onboardingComplete.collectAsStateWithLifecycle(initialValue = false)
