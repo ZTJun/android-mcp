@@ -30,7 +30,7 @@ object WaitForElement {
     /**
      * 订阅 a11y 事件流等待条件成立；事件阶段只占用 timeoutMs 的一部分预算，
      * 末尾始终预留轮询兜底窗口（a11y 事件停流/漏发时由快照补查），总量封顶于 timeoutMs。
-     * a11y 从未发布过事件（version==0）时全程轮询 snapshot（500ms 间隔）。
+     * a11y 从未发布过事件或事件流已停止（超过 [STALE_MS] 无 publish）时全程轮询 snapshot。
      */
     suspend fun wait(
         router: ChannelRouter,
@@ -48,10 +48,14 @@ object WaitForElement {
 
         val deadline = System.currentTimeMillis() + timeoutMs
 
+        // 事件流活性判定：最近 publish 超过 STALE_MS 视为流已停止（如 a11y 崩溃），整段退化为轮询
+        val now = System.currentTimeMillis()
+        val streamAlive = registry.version.value > 0 && now - registry.lastPublishAt < STALE_MS
+
         // 预留末尾轮询预算：事件阶段 = timeoutMs - reserve，轮询阶段复用同一 deadline
         val reserve = minOf(1000L, timeoutMs / 2)
-        val eventBudget = timeoutMs - reserve
-        val eventDriven = if (registry.version.value > 0 && eventBudget > 0) {
+        val eventBudget = if (streamAlive) timeoutMs - reserve else 0
+        val eventDriven = if (streamAlive && eventBudget > 0) {
             withTimeoutOrNull(eventBudget) {
                 registry.live
                     .filter { it.timestamp > 0 }
@@ -89,3 +93,6 @@ private val MARKER = io.androidmcp.core.model.UiNode(
     role = "MARKER",
     bounds = io.androidmcp.core.model.Bounds(0, 0, 0, 0),
 )
+
+/** 事件流活性阈值：超过该时长无 publish 即视为流停止（5s，远大于事件合并周期 100ms） */
+private const val STALE_MS = 5_000L

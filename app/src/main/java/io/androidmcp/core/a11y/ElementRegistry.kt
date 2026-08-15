@@ -26,12 +26,18 @@ class ElementRegistry {
     private val _version = MutableStateFlow(0L)
     val version = _version.asStateFlow()
 
+    /** 最近一次 publish 的时间戳（墙钟 ms）；0 = 从未发布。供活性判定（事件流是否已停止） */
+    @Volatile
+    var lastPublishAt: Long = 0
+        internal set
+
     /** 每次 UI 更新推送一个新快照（事件流，供 wait_for_element 订阅） */
     val live: Flow<Snapshot> = _version.map { _latest.value }.distinctUntilChanged()
 
     fun publish(snapshot: Snapshot) {
         _latest.value = snapshot
         _version.value = _version.value + 1
+        lastPublishAt = System.currentTimeMillis()
     }
 
     fun findNodeById(id: Long): UiNode? =

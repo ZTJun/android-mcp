@@ -171,6 +171,27 @@ class WaitForElementTest {
     }
 
     @Test
+    fun `stale event stream falls back to full deadline polling`() = runBlocking {
+        // version > 0 但 publish 已超 5s（模拟 a11y 崩溃后事件停流）→ 跳过事件阶段，轮询获得完整 deadline
+        val timeoutMs = 1_000L
+        val registry = ElementRegistry()
+        registry.publish(snap(tree(listOf("waiting"))))
+        registry.lastPublishAt = System.currentTimeMillis() - 10_000
+        val start = System.currentTimeMillis()
+        val router = router({
+            if (System.currentTimeMillis() - start > 450) snap(tree(listOf("target")))
+            else snap(tree(listOf("waiting")))
+        })
+        val (found, node) = WaitForElement.wait(
+            router, registry, "target", null, null, appear = true, timeoutMs = timeoutMs,
+        )
+        val elapsed = System.currentTimeMillis() - start
+        assertTrue(found)
+        assertEquals("target", node?.text)
+        assertTrue("停流场景轮询应在 deadline 内命中，实际 $elapsed ms", elapsed <= timeoutMs + 200)
+    }
+
+    @Test
     fun `tiny timeout with version zero returns false without throwing`() = runBlocking {
         val registry = ElementRegistry()
         val router = router({ snap(tree(listOf("waiting"))) })
