@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import io.androidmcp.ui.components.FilledCard
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.androidmcp.ui.components.FilledCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -110,14 +110,13 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     )
                 }
                 if (a11yGuidance) {
-                    FilledCard(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        },
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ) {
                         Text(
                             "辅助功能已断开（系统仍显示已开启），点击重新开启",
@@ -135,7 +134,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
 
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("当前前台", style = MaterialTheme.typography.titleMedium)
+                Text("当前应用", style = MaterialTheme.typography.titleMedium)
                 Text(latestSnapshot.packageName ?: "未知", style = MaterialTheme.typography.titleLarge)
                 Text(latestSnapshot.activity ?: "", style = MaterialTheme.typography.labelSmall)
             }
