@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Process
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.mcp.TlsCertManager
 import io.androidmcp.core.tick.UiTicker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,8 @@ class AndroidMcpApp : Application() {
         AppLogger.init(this)
         UiTicker.start()
         container = AppContainer(this)
+        // 打包 Conscrypt 需在平台 provider 前注册（修 KTOR-5065 ALPN 断言），早于任何 server 启动
+        TlsCertManager.ensureConscryptProvider()
         appScope.launch {
             try {
                 container.settings.ensureToken()

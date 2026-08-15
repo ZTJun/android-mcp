@@ -38,6 +38,18 @@ android {
         compose = true
         buildConfig = true
     }
+    packaging {
+        resources {
+            // netty 各模块均携带 INDEX.LIST 与版本属性文件（Android 上无用），去重防 merge 冲突；
+            // BC 三件套（bcprov/bcpkix/bcutil）各带 META-INF/versions/9/module-info.class（multi-release 元数据，
+            // Android 打包无用，D8 直接从 jar 消费版本化类，不受影响）
+            excludes += setOf(
+                "META-INF/INDEX.LIST",
+                "META-INF/io.netty.versions.properties",
+                "META-INF/versions/**",
+            )
+        }
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -58,10 +70,14 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
+    implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.cors)
     implementation(libs.mcp.kotlin.sdk.server)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.zxing.core)
+    implementation(libs.bcprov)
+    implementation(libs.bcpkix)
+    implementation(libs.conscrypt.android)
     testImplementation(libs.junit)
 }

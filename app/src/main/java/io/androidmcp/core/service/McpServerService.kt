@@ -46,6 +46,13 @@ private data class DebugConfig(
     val bind: String,
 )
 
+private data class ServerConfig(
+    val bindHost: String,
+    val serverPort: Int,
+    val lanTlsEnabled: Boolean,
+    val tlsPort: Int,
+)
+
 class McpServerService : Service() {
 
     companion object {
@@ -79,12 +86,14 @@ class McpServerService : Service() {
         if (!collectorsStarted) {
             collectorsStarted = true
 
-            // 配置变化（host/port）→ 自动重启 server；token 变更走热更新，不重启
+            // 配置变化（host/port/TLS）→ 自动重启 server；token 变更走热更新，不重启
             scope.launch {
                 combine(
                     settings.bindHost,
                     settings.serverPort,
-                ) { host, port -> Pair(host, port) }
+                    settings.lanTlsEnabled,
+                    settings.tlsPort,
+                ) { host, port, tls, tlsPort -> ServerConfig(host, port, tls, tlsPort) }
                     .distinctUntilChanged()
                     .drop(1)
                     .collect {

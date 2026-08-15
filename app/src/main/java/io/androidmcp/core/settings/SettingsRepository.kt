@@ -40,6 +40,8 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val TICKER_LOGS_SKIP_LOG = stringPreferencesKey("ticker_logs_skip_log")
         val TICKER_DEVICE_SUCCESS_LOG = stringPreferencesKey("ticker_device_success_log")
         val TICKER_DEVICE_SKIP_LOG = stringPreferencesKey("ticker_device_skip_log")
+        val LAN_TLS = booleanPreferencesKey("lan_tls")
+        val TLS_PORT = intPreferencesKey("tls_port")
     }
 
     companion object {
@@ -47,6 +49,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         const val BIND_DUAL_STACK = "::"
         const val DEFAULT_LOGS_INTERVAL_MS = 5000
         const val DEFAULT_DEVICE_INTERVAL_MS = 2000
+        const val DEFAULT_TLS_PORT = 8443
     }
 
     val onboardingComplete: Flow<Boolean> =
@@ -110,6 +113,12 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     val tickerDeviceSkipLog: Flow<String> =
         context.dataStore.data.map { it[Keys.TICKER_DEVICE_SKIP_LOG] ?: "off" }.distinctUntilChanged()
+
+    val lanTlsEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.LAN_TLS] ?: true }.distinctUntilChanged()
+
+    val tlsPort: Flow<Int> =
+        context.dataStore.data.map { it[Keys.TLS_PORT] ?: DEFAULT_TLS_PORT }.distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -198,6 +207,14 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setTickerDeviceSkipLog(code: String) {
         context.dataStore.edit { it[Keys.TICKER_DEVICE_SKIP_LOG] = code }
+    }
+
+    suspend fun setLanTlsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.LAN_TLS] = enabled }
+    }
+
+    suspend fun setTlsPort(port: Int) {
+        context.dataStore.edit { it[Keys.TLS_PORT] = port }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =

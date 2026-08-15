@@ -11,6 +11,8 @@ ktor = "3.5.2"
 mcpSdk = "0.15.0"
 shizuku = "13.1.0"
 zxing = "3.5.3"
+bc = "1.78.1"
+conscrypt = "2.5.3"
 junit = "4.13.2"
 
 [libraries]
@@ -28,11 +30,15 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core", version.ref = "ktor" }
 ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio", version.ref = "ktor" }
+ktor-server-netty = { group = "io.ktor", name = "ktor-server-netty", version.ref = "ktor" }
 ktor-server-cors = { group = "io.ktor", name = "ktor-server-cors", version.ref = "ktor" }
 mcp-kotlin-sdk-server = { group = "io.modelcontextprotocol", name = "kotlin-sdk-server", version.ref = "mcpSdk" }
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bc" }
+bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bc" }
+conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version.ref = "conscrypt" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
