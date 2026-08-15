@@ -712,7 +712,7 @@ git commit -m "feat: Onboarding token 等宽 + 可配置页面过渡动画（Ani
 
 ---
 
-### Task 9: 文档更新
+### Task 10: 文档更新
 
 **Files:**
 - Modify: `docs/UI-GUIDELINES.md`
@@ -747,7 +747,7 @@ git commit -m "docs: MD3 规范版本锚定（material3 1.4.0）与逐页模板/
 
 ---
 
-### Task 10: 全量验证
+### Task 11: 全量验证
 
 **Files:** 无（验证）
 
