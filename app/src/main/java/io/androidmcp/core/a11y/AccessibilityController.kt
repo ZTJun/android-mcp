@@ -5,13 +5,17 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import io.androidmcp.core.model.Snapshot
 import io.androidmcp.core.router.DeviceController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
@@ -108,50 +112,59 @@ class AccessibilityController(
         }
     }
 
-    override suspend fun screenshot(): ByteArray {
-        val result = withService { service ->
-            val latch = CountDownLatch(1)
-            var screenshot: AccessibilityService.ScreenshotResult? = null
-            var failure: Throwable? = null
-            service.takeScreenshot(
-                android.view.Display.DEFAULT_DISPLAY,
-                screenshotExecutor,
-                object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(s: AccessibilityService.ScreenshotResult) {
-                        screenshot = s
-                        latch.countDown()
-                    }
+    override suspend fun screenshot(): ByteArray = screenshotMutex.withLock {
+        val remaining = SCREENSHOT_MIN_INTERVAL_MS - (SystemClock.uptimeMillis() - lastScreenshotAt)
+        if (remaining > 0) delay(remaining)
+        try {
+            val result = withService { service ->
+                val latch = CountDownLatch(1)
+                var screenshot: AccessibilityService.ScreenshotResult? = null
+                var failure: Throwable? = null
+                service.takeScreenshot(
+                    android.view.Display.DEFAULT_DISPLAY,
+                    screenshotExecutor,
+                    object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(s: AccessibilityService.ScreenshotResult) {
+                            screenshot = s
+                            latch.countDown()
+                        }
 
-                    override fun onFailure(errorCode: Int) {
-                        failure = IllegalStateException("takeScreenshot 失败 code=$errorCode")
-                        latch.countDown()
+                        override fun onFailure(errorCode: Int) {
+                            failure = IllegalStateException("takeScreenshot 失败 code=$errorCode")
+                            latch.countDown()
+                        }
+                    },
+                )
+                withContext(Dispatchers.IO) {
+                    if (!latch.await(5, TimeUnit.SECONDS)) {
+                        runCatching { screenshot?.hardwareBuffer?.close() }
+                        throw IllegalStateException("takeScreenshot 超时")
                     }
-                },
-            )
-            withContext(Dispatchers.IO) {
-                if (!latch.await(5, TimeUnit.SECONDS)) {
-                    runCatching { screenshot?.hardwareBuffer?.close() }
-                    throw IllegalStateException("takeScreenshot 超时")
+                    failure?.let { throw it }
                 }
-                failure?.let { throw it }
+                screenshot ?: throw IllegalStateException("takeScreenshot 返回空")
             }
-            screenshot ?: throw IllegalStateException("takeScreenshot 返回空")
-        }
-        return withContext(Dispatchers.IO) {
-            val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                ?: throw IllegalStateException("wrapHardwareBuffer 失败")
-            val software = hardware.copy(Bitmap.Config.ARGB_8888, false)
-                ?: throw IllegalStateException("无法将硬件位图拷贝为软件位图")
-            try {
-                val out = ByteArrayOutputStream()
-                check(software.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG 压缩失败" }
-                out.toByteArray()
-            } finally {
-                runCatching { hardware.recycle() }
-                runCatching { result.hardwareBuffer.close() }
+            withContext(Dispatchers.IO) {
+                val hardware = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                    ?: throw IllegalStateException("wrapHardwareBuffer 失败")
+                val software = hardware.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: throw IllegalStateException("无法将硬件位图拷贝为软件位图")
+                try {
+                    val out = ByteArrayOutputStream()
+                    check(software.compress(Bitmap.CompressFormat.PNG, 100, out)) { "PNG 压缩失败" }
+                    out.toByteArray()
+                } finally {
+                    runCatching { hardware.recycle() }
+                    runCatching { result.hardwareBuffer.close() }
+                }
             }
+        } finally {
+            lastScreenshotAt = SystemClock.uptimeMillis()
         }
     }
+
+    private val screenshotMutex = Mutex()
+    private var lastScreenshotAt = 0L
 
     /** 在实时树中按稳定 ID 查找节点（返回真机 AccessibilityNodeInfo） */
     private fun AccessibilityNodeInfo.findByStableId(id: Long): AccessibilityNodeInfo? {
@@ -172,6 +185,7 @@ class AccessibilityController(
     }
 
     companion object {
+        private const val SCREENSHOT_MIN_INTERVAL_MS = 380L
         private val screenshotExecutor = Executors.newSingleThreadExecutor()
     }
 }
