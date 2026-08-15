@@ -101,6 +101,9 @@ override fun onCreate(savedInstanceState: Bundle?) {
             darkScrim = android.graphics.Color.TRANSPARENT,
         ),
     )
+    // 关键：API 29+ 下 auto() 强制开启系统导航栏对比 scrim（androidx.activity 1.9.3 字节码实证），
+    // 必须显式关闭才能让系统导航栏区显示 App NavigationBar 容器色
+    window.setNavigationBarContrastEnforced(false)
     ...
 }
 ```

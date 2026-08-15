@@ -68,7 +68,7 @@
 | A3 | LogsScreen | 裸 `Row(Text+Switch)` 自动刷新行 | ListItem（headline=自动刷新，supporting=「开启后：日志列表自动更新」，trailing=Row{刷新按钮+Switch}） |
 | A4 | 图标 | core filled（Settings/Info/Refresh/Lock/Build/Back/ChevronRight）与手工 outlined 混用 | 统一 **outlined**：7 个新 Material Symbols XML（剥 `android:tint` 行；Back/ChevronRight 加 `android:autoMirrored="true"` 保 RTL）；McpIcons 全走 painterResource |
 | A5 | Onboarding | token 展示 bodyLarge 无等宽 | 加 `FontFamily.Monospace`（bodySmall）防溢出 |
-| A6 | MainActivity | 系统导航栏被 enableEdgeToEdge 默认 DefaultDarkScrim 叠加（固定 20% 黑纱，像素实测 NavigationBar 容器 (31,31,35)→系统栏区 (26,29,33)），不随主题染色 | `enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))`——系统栏区显示 NavigationBar 容器色（动态 surfaceContainer），完全同步主题；API 35+ 由系统对比度保护兜底 |
+| A6 | MainActivity | 系统导航栏被系统对比 scrim 压暗（androidx.activity 1.9.3 实证：auto() 强制开 scrim，像素实测 NavigationBar 容器 (31,31,35)→系统栏区 (26,29,33)），不随主题染色 | `enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))` **+ `window.setNavigationBarContrastEnforced(false)`**（API 29+ auto 无效，必须显式关 scrim）——系统栏区显示 NavigationBar 容器色（动态 surfaceContainer），完全同步主题；API 35+ 由系统对比度保护兜底 |
 
 ### D1 日志页重设计（卡片式 + 选项说明明确化）
 
