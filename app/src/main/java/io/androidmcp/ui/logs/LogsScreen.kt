@@ -1,50 +1,230 @@
 package io.androidmcp.ui.logs
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import io.androidmcp.core.log.LogServerLauncher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val MAX_CUSTOM_LINES = 5000
+private const val AUTO_REFRESH_INTERVAL_MS = 5000L
 
 @Composable
-fun LogsScreen(modifier: Modifier = Modifier) {
-    val entries by AppLogger.entries.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+fun LogsScreen(
+    app: AppContainer,
+    modifier: Modifier = Modifier,
+    lineChoice: String,
+    onLineChoiceChange: (String) -> Unit,
+    customInput: String,
+    onCustomInputChange: (String) -> Unit,
+    autoRefresh: Boolean,
+    onAutoRefreshChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(entries.size) {
-        if (entries.isNotEmpty()) listState.scrollToItem(entries.size - 1)
+    val logServerOn by app.settings.logServerEnabled.collectAsState(initial = false)
+
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    val logFile = remember(context) { File(context.filesDir, "logs/latest.log") }
+
+    val requestedLines = when (lineChoice) {
+        "custom" -> customInput.toIntOrNull()?.takeIf { it in 1..MAX_CUSTOM_LINES } ?: 100
+        else -> lineChoice.toIntOrNull() ?: 100
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
-    ) {
-        items(entries, key = { it.seq }) { entry ->
-            val time = remember(entry.time) {
-                SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(entry.time))
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    LaunchedEffect(Unit) {
+        if (app.settings.logServerEnabled.first()) {
+            LogServerLauncher.start(context)
+        }
+    }
+
+    LaunchedEffect(refreshTick, requestedLines) {
+        lines = withContext(Dispatchers.IO) {
+            AppLogger.readTailLines(logFile, requestedLines)
+        }
+    }
+
+    LaunchedEffect(autoRefresh) {
+        if (autoRefresh) refreshTick++
+        while (autoRefresh) {
+            delay(AUTO_REFRESH_INTERVAL_MS)
+            refreshTick++
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("日志服务", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (logServerOn) "运行中（127.0.0.1:8081）" else "已停止",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (logServerOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+                Switch(
+                    checked = logServerOn,
+                    onCheckedChange = { want ->
+                        scope.launch {
+                            app.settings.setLogServerEnabled(want)
+                            if (want) {
+                                LogServerLauncher.start(context)
+                            } else {
+                                LogServerLauncher.stop(context)
+                            }
+                        }
+                    },
+                )
             }
-            Text(
-                text = "$time [${entry.level}] ${entry.tag}: ${entry.message}",
-                style = MaterialTheme.typography.bodySmall,
-                color = when (entry.level) {
-                    "ERROR" -> MaterialTheme.colorScheme.error
-                    "WARN" -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
+        }
+
+        AnimatedVisibility(logServerOn) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("端点", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "http://127.0.0.1:8081/logs?tail=100",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "http://127.0.0.1:8081/logs/stream（SSE 实时流）",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "curl -H \"Authorization: Bearer <token>\" \"http://127.0.0.1:8081/logs?tail=100\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "端口 8081 需通过 adb forward 或局域网直连访问",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("100", "500", "1000", "custom").forEach { choice ->
+                        FilterChip(
+                            selected = lineChoice == choice,
+                            onClick = { onLineChoiceChange(choice) },
+                            label = { Text(if (choice == "custom") "自定义" else choice) },
+                        )
+                    }
+                }
+                if (lineChoice == "custom") {
+                    OutlinedTextField(
+                        value = customInput,
+                        onValueChange = { input ->
+                            onCustomInputChange(input.filter { it.isDigit() }.take(4))
+                        },
+                        label = { Text("行数（1-$MAX_CUSTOM_LINES）") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { refreshTick++ }) { Text("刷新") }
+                    Spacer(Modifier.width(16.dp))
+                    Text("自动刷新", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(8.dp))
+                    Switch(
+                        checked = autoRefresh,
+                        onCheckedChange = { onAutoRefreshChange(it) },
+                    )
+                }
+            }
+        }
+
+        if (lines.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("暂无日志", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                // 合并后代语义节点：a11y 开启时系统按节点查询语义树，
+                // 逐行节点会与滚动形成"查询→失效→重布局"反馈循环（perfetto 实测 47 次/帧重布局）
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {},
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+            ) {
+                itemsIndexed(lines, key = { index, _ -> index }) { _, line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
         }
     }
 }
