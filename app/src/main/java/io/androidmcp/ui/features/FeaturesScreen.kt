@@ -184,6 +184,7 @@ private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebu
     val noTokenMCP by app.settings.debugNoTokenMCP.collectAsStateWithLifecycle(initialValue = false)
     val noTokenLogs by app.settings.debugNoTokenLogs.collectAsStateWithLifecycle(initialValue = false)
     val debugBind by app.settings.debugBind.collectAsStateWithLifecycle(initialValue = SettingsRepository.BIND_LOCALHOST)
+    val lanTls by app.settings.lanTlsEnabled.collectAsStateWithLifecycle(initialValue = true)
 
     // 0=仅本地 1=局域网 2=公共网络；局域网与公共网络代码层同绑双栈 "::"（UI 文案区分风险等级）
     var bindChoice by rememberSaveable {
@@ -261,6 +262,37 @@ private fun DebugCard(app: AppContainer, scope: CoroutineScope, onOpenTickerDebu
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "局域网 HTTPS（自签证书）",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Switch(
+                    checked = lanTls,
+                    enabled = debugMode && bindChoice != 0,
+                    onCheckedChange = {
+                        scope.launch {
+                            app.settings.setLanTlsEnabled(it)
+                            AppLogger.log("INFO", "Features", "lan tls=$it")
+                        }
+                    },
+                )
+            }
+            Text(
+                "开启后局域网服务走 TLS（自签证书，指纹见 Server Tab）；关闭则退回明文 HTTP。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (bindChoice != 0 && !lanTls) {
+                Text(
+                    "局域网 HTTP 明文：token 可被嗅探",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
 
             if (warnNoAuth) {
                 Text(

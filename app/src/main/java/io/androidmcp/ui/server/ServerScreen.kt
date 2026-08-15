@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -18,15 +19,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.mcp.ServerEndpoint
+import io.androidmcp.core.net.LanIp
 import io.androidmcp.core.service.McpServerLauncher
+import io.androidmcp.core.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
@@ -36,6 +45,19 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val port by app.settings.serverPort.collectAsState(initial = 8080)
     val token by app.settings.accessToken.collectAsState(initial = "")
     val running by app.httpServer.running.collectAsState(initial = false)
+    val debugMode by app.settings.debugMode.collectAsState(initial = false)
+    val debugBind by app.settings.debugBind.collectAsState(initial = SettingsRepository.BIND_LOCALHOST)
+    val lanTlsEnabled by app.settings.lanTlsEnabled.collectAsState(initial = true)
+    val tlsPort by app.settings.tlsPort.collectAsState(initial = SettingsRepository.DEFAULT_TLS_PORT)
+
+    // 与 McpHttpServer 一致：调试模式用 debugBind，否则用 bindHost；局域网（::）+ 开关 = TLS
+    val effectiveHost = if (debugMode) debugBind else host
+    val lanTls = effectiveHost == SettingsRepository.BIND_DUAL_STACK && lanTlsEnabled
+    val lanIp = remember { LanIp.current() }
+    // 首次调用可能触发 AndroidKeyStore 证书生成，放 IO 线程避免主线程卡顿
+    val fingerprint by produceState<String?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { app.tlsCert.fingerprint() }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -69,8 +91,45 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("监听", style = MaterialTheme.typography.titleSmall)
-                Text("http://$host:$port/mcp")
-                Text("绑定: ${if (host == "127.0.0.1") "仅本机" else "局域网"}", style = MaterialTheme.typography.bodySmall)
+                when {
+                    effectiveHost == SettingsRepository.BIND_LOCALHOST -> {
+                        Text("http://127.0.0.1:$port/mcp")
+                        Text("绑定: 仅本机", style = MaterialTheme.typography.bodySmall)
+                    }
+                    !lanTls -> {
+                        Text("http://$effectiveHost:$port/mcp")
+                        Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
+                    }
+                    else -> {
+                        if (tlsPort != port) {
+                            Text("http://127.0.0.1:$port/mcp（本机）")
+                        }
+                        Text("https://${lanIp ?: "IP 获取失败"}:$tlsPort/mcp（局域网）")
+                        Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "证书指纹 (SHA-256)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val fp = fingerprint
+                        if (fp != null) {
+                            SelectionContainer {
+                                Text(
+                                    fp,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            Text(
+                                "（证书未生成）",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -87,15 +146,38 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        if (host != "127.0.0.1" && token.isNotBlank()) {
+        if (effectiveHost != SettingsRepository.BIND_LOCALHOST && token.isNotBlank()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("局域网接入（扫码）", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(8.dp))
-                    QrCode("http://$host:$port/mcp?token=$token")
+                    val qrContent = ServerEndpoint.qrContent(
+                        tlsEnabled = lanTls,
+                        ip = lanIp,
+                        httpPort = port,
+                        tlsPort = tlsPort,
+                        token = token,
+                        fingerprint = fingerprint,
+                    )
+                    if (qrContent != null) {
+                        QrCode(qrContent)
+                    } else {
+                        Text(
+                            "未获取到局域网 IP，无法生成二维码",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!lanTls) {
+                        Text(
+                            "明文 HTTP 模式：请将 token 放入 Authorization 头（URL 传参已被服务端拒绝）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
