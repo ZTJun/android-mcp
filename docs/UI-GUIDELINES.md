@@ -1,0 +1,161 @@
+# UI/UX 开发规范（Material Design 3）
+
+> 本文件是 Android MCP 的 UI 开发规范（设计令牌、页面结构、组件用法、图标政策与验证流程）。
+> 技术约定（Compose 版本限制、a11y 语义合并等）见根 [AGENTS.md](../AGENTS.md) 第 17 条与第 10 条。
+> 规范依据：m3.material.io 官方文档（2025 改版后 URL）+ android/nowinandroid、android/compose-samples、
+> JunkFood02/Seal 三个生产级 Compose MD3 应用的落地取证。
+
+## 1. 能力边界（Compose BOM 2024.12.01 = material3 1.3.x）
+
+| 能力 | 现状 | 结论 |
+|---|---|---|
+| Typography | baseline 15 级角色 | 够用；display* 仅预留，本项目不引入大标题页 |
+| Shape | 5 级（4/8/12/16/28/full） | 够用；无 expanded token |
+| Spacing | 无 token API | 用 dp 字面量按 8dp 网格走 |
+| Emphasized 样式 / spacing tokens | 无 | 不引入 |
+| FilledCard 组件 | material3 1.3.1 无（1.4.0 才有） | 自封装 `ui/components/FilledCard.kt`（容器色 surfaceVariant，对齐官方 FilledCardTokens） |
+| M3 Expressive（2025-05 更新） | medium/large TopAppBar 与 segmented button "不再推荐" | 本项目不用这两个组件；现有 segmented button 不动、新 UI 不新增；Expressive list（2025-12 起对新设计的推荐）在 BOM 1.3.1 不可用，继续 baseline list 合规 |
+
+## 2. 方案选型
+
+### 主题实现：手写四件套（骨架 = Reply + nowinandroid 构型）
+
+主题位于 `ui/theme/`，四文件职责固定（不使用任何第三方主题库）：
+
+- `Color.kt` —— 色板常量（light/dark 各一组，覆盖 primary/secondary/tertiary/error/surface 等 ~30 个角色）
+- `Theme.kt` —— 主题入口：`when` 三分支（动态色 → 深色固定 → 浅色固定）+ `MaterialTheme(...)`
+- `Type.kt` —— `Typography`；`Shapes.kt` —— `Shapes`
+
+选择依据：
+1. **Material Theme Builder**（<https://material-foundation.github.io/material-theme-builder/>）仅作一次性色板生成器。它可导出 Compose 四件套（含 6 套对比度变体），但产物冗长、改色需重新生成——只借鉴其"动态取色 + 固定回退"写法，不直接采用导出物
+2. 动态取色用 material3 内置 `dynamicLightColorScheme/dynamicDarkColorScheme`，minSdk 31 全量可用；固定回退保证一致性
+3. **不引入第三方取色库**：MaterialKolor 4.x/5.x 依赖 CMP material3 alpha 与 Kotlin 2.3+，与本项目 BOM 2024.12.01 冲突（仅 2.1.1 勉强对齐但已老旧）；kyant/monet 已归档；官方 API 已覆盖"壁纸取色 + 固定回退"全部需求
+4. 参考构型：compose-samples/Reply（Theme Builder 生成物形态）与 nowinandroid designsystem（生产级打磨版）
+
+### 图标：core 库 + 按需拉取 Material Symbols XML
+
+- `material-icons-core/-extended` 已**冻结在 1.7.8**（BOM 映射不再新增图标）；优先用 core（约 50 个常用图标）
+- 缺图标时从官方仓库**直接取现成 VectorDrawable XML**（无需 SVG 转换）：
+  `https://github.com/google/material-design-icons/tree/master/symbols/android/<图标名>/materialsymbolsoutlined/<图标名>_24px.xml`
+  放入 `res/drawable`，`painterResource` 使用；选图标在 <https://fonts.google.com/icons> 浏览
+
+## 3. 主题架构
+
+- **动态取色优先**：Android 12+ 默认 `dynamicLight/DarkColorScheme(context)`（Material You 随壁纸）
+- **可选固定色**：设置项「外观」开关（`use_dynamic_color`，默认开）。关闭时回退**显式定义的品牌基线色板**（全角色显式赋值的 `lightColorScheme(...)`/`darkColorScheme(...)`，不要用空参默认色板——动态/固定两态共用一个角色映射，只换来源）
+- **深色模式**：跟随系统（`isSystemInDarkTheme()`），不提供手动深浅色开关
+- 主题选择逻辑（nowinandroid 标准写法，本项目的简化版）：
+
+```kotlin
+val scheme = when {
+    useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    else -> if (dark) BaselineDarkScheme else BaselineLightScheme
+}
+```
+
+- 设置项位置：功能页新增「外观」Section（ListItem + trailing Switch），键走 DataStore（`distinctUntilChanged` 约定）
+- 动态取色下**设计时用 baseline 方案验证**（角色映射不变、值随壁纸变）
+
+## 4. 设计令牌用法
+
+### 4.1 Typography 角色
+
+| 角色 | 用途 |
+|---|---|
+| headlineMedium | 无 AppBar 页面的页面大标题（设备仪表盘） |
+| titleLarge | CenterAlignedTopAppBar 标题、卡片主标题 |
+| titleMedium | Section 标题、卡片 headline |
+| bodyLarge | 主文案、列表行主文本 |
+| bodyMedium | 卡片 supporting text、列表行副文本 |
+| bodySmall | 次要元信息、说明文字 |
+| labelLarge | 按钮文字 |
+| labelMedium | NavigationBar 标签、徽标 |
+| labelSmall | 辅助信息、单位 |
+
+### 4.2 Shape
+
+| 级 | 值 | 用途 |
+|---|---|---|
+| small | 8dp | 信息卡、控件行 |
+| medium | 12dp | Card 默认（MaterialTheme.shapes.medium） |
+| large | 16dp | 分组容器、二维码展示卡 |
+| extraLarge | 28dp | 引导页卡片、大对话框 |
+| full | — | 按钮/FAB/Switch（Material3 默认） |
+
+嵌套光学圆角规则：外层 padding 与内层圆角差相同步，勿同值。
+
+### 4.3 间距（8dp 网格）
+
+- 页面左右边距 16dp；卡间距 8-12dp；Section 间 16-24dp
+- Section 标题规格：`titleMedium` + `padding(top = 16.dp, bottom = 8.dp)`
+- 优先级：padding > gap > margin；margin 定义在父容器
+
+### 4.4 颜色语义
+
+- **error 是 M3 唯一语义色**：危险警告、红字提示用 `colorScheme.error`（既有约定保留）
+- 运行/正常态：`primaryContainer + onPrimaryContainer`（或 tertiaryContainer）
+- 停止/中性态：`surfaceContainerHighest + onSurfaceVariant`
+- 异常态：`errorContainer + onErrorContainer`
+- 状态徽标：状态 dot/图标 + AssistChip（或 Badge）；指标数值 `titleLarge` + 单位 `labelSmall`
+- 无 success/warning 语义角色——不要自造绿色/黄色语义
+
+## 5. 页面结构规范（逐屏模板）
+
+通用：顶层 5 Tab 由 MainScreen 装配，页面契约 `(app: AppContainer, modifier: Modifier) -> Unit` 不变。
+
+| 页面 | 结构 |
+|---|---|
+| **所有顶层 Tab** | `CenterAlignedTopAppBar`（titleLarge、居中）+ NavigationBar 5 目的地（现状合规，保留）；AppBar 不换行 |
+| **Server** | AppBar（≤1 action）；状态总览 **ElevatedCard**（开关行 + primaryContainer/errorContainer 状态徽标）；监听信息/访问令牌/二维码三张 **FilledCard** 分组；破坏性动作（重新生成令牌）用 **OutlinedButton 放卡内**（不放 AppBar）；指纹用 bodySmall + Monospace + SelectionContainer（保留） |
+| **设备** | 无 AppBar：headlineMedium 大标题 + **FilledCard 指标卡**（数值 titleLarge + 单位 labelSmall）+ 通道健康状态徽标 |
+| **功能** | AppBar + Section 分节（「外观」「调试」「功能矩阵」「基准测试」）：调试开关组 = **ListItem 行 + trailing Switch**（文案句式「开启后：…」）；功能矩阵 = checkbox 网格（保留，属多选语义）+ 可选全选父 checkbox；基准测试卡 = FilledCard |
+| **日志** | AppBar；**不用卡片**：列表 + 控件行（行数选择/自动刷新）分节即可；LazyColumn 保留 `semantics(mergeDescendants = true)` 与唯一键 |
+| **关于** | AppBar + 居中内容（版本信息/链接用 TextButton） |
+| **首启引导** | 无 AppBar 全屏向导（规范见 5.1）；进度指示 + 主按钮 Filled（完成/下一步）、次按钮 FilledTonal（下一步）、最低 Text（跳过） |
+| **二级页（节拍器调试）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ 返回；设置行用 radio 单选行 / switch 行（Seal 模板：Scaffold + topBar + LazyColumn + Preference 行组件） |
+
+> 设备页无 AppBar：M3 无 dashboard 模式专页，依据 = app-bars guidance「AppBar 用于提供导航/操作（可选）」+ typography 角色（headline 用于无 AppBar 页面标题）。
+
+### 5.1 引导页（Onboarding）规范
+
+来源：<https://m1.material.io/growth-communications/onboarding.html>（2025 改版后官方站下线该页，用归档版；浏览器渲染核验）。
+
+- 只对首启用户展示，回访不再显示（`onboardingComplete` 门控）
+- **本项目属 Self-Select 模型**（setup-and-consent：a11y/Shizuku/令牌三步）
+- Keep it short：≤3 步、每步一个概念/一个动作；多屏要"感觉连贯"
+- 分页指示：page indicator（dots）或「X of Y」+ 线性进度条
+- **CTA 全程可见**：每步 Filled 主按钮 + 跳过入口全程可用（TextButton 最低强调）
+- 最终 CTA 动作导向（「完成」而非「结束」）；引导后落地到可立即行动的首屏
+- 设置型引导允许深链系统设置（a11y/Shizuku），回跳后继续
+- M3 无 stepper 组件（M2 stepper 已弃用）；full-screen dialog 仅用于确认类流程
+- 不要展示用户未见过的 App UI 截图（纯文字 + 图标即可）
+
+## 6. 组件用法约定
+
+- **Card 三变体**：Elevated（主视觉、阴影分离）、Filled（subtle、分组卡片）、Outlined（边界强调）。同一屏幕内卡片集合统一一种变体（coplanar），不混用；"能用 spacing/标题/divider 表达时不要硬塞卡片"（日志页）
+- **按钮层级**（高→低）：Filled（每页理想 1 个主动作）→ FilledTonal（次级强调）→ Outlined（与 Filled 搭配的中强调/破坏性但可点）→ Text（最低优先级）。AppBar 不堆按钮（≤1 action，其余进内容区）
+- **选择控件语义**：Switch = 立即生效的设置项（配行内说明）；Checkbox = 多选集合（父 checkbox 全选）；Radio = 单选。行组织优先 **ListItem**（headline/supporting/leading/trailing 槽位），不自绘 Row
+- **状态行**：Section 标题 titleMedium；列表分组用 gap 或 divider 二选一
+- **设置类页面**（来源：<https://material.io/archive/guidelines/patterns/settings.html>）：Section 标题须具体（避免「Other/其他」类）；设置说明以动词开头描述开启后效果（「开启后：…」句式）；标签用名词（忌 Set/Change/Manage 类通用动词）；分组用 gap 不用逐条 divider
+- 既有约定必须保留：LazyColumn `semantics(mergeDescendants = true)`、`collectAsState(initial)`、LazyColumn 唯一键、error 红字、页面插线契约
+
+## 7. 图标政策
+
+- **弃用 material-icons-extended**（AAR 35.7MB / 2084 图标 ×5 styles；官方 POM 明示"should not be included directly"）；core 与 extended 均已冻结在 1.7.8
+- core 版（49 图标 ×5 styles）覆盖导航与基础图标；RTL 敏感图标（ArrowBack/ArrowForward/KeyboardArrow*/List/Send/ExitToApp）**必须用 AutoMirrored 变体**
+- core 缺失的图标从官方仓库**直取现成 VectorDrawable XML**（可溯源）：
+  `https://github.com/google/material-design-icons/tree/master/symbols/android/<图标名>/materialsymbolsoutlined/<图标名>_24px.xml` → `res/drawable/ic_<名>.xml`，`painterResource` 使用；选图标在 fonts.google.com/icons 浏览
+- **坑**：官方 XML 带 `android:tint="?attr/colorControlNormal"`（MDC 主题属性，Compose 项目无法解析，AAPT 链接失败）——**必须剥离该行**；路径数据零改动，染色交给 Compose `Icon` 的 `LocalContentColor`
+- 全项目图标引用集中到 `McpIcons` object（仿 nowinandroid 的 NiaIcons 封装），切换来源零成本
+
+## 8. 验证流程
+
+- 每次 UI 改动：`./gradlew :app:testDebugUnitTest`（全量）+ `:app:assembleDebug`
+- 模拟器视觉回归清单（见 `.agents/AGENTS.md` 测试步骤）：深/浅两模式 × 动态取色开/关 × a11y 开启下各页滚动与点击
+- 新增 UI 若含列表必须复查语义合并与键唯一；新设置键必须 distinctUntilChanged
+
+## 9. 减包体评估（逐屏重构后统一判断）
+
+- 立即项：移除 material-icons-extended 依赖（构建链减负，debug 安装提速）
+- 后续候选（评估后决定）：conscipt 原生库按 ABI 拆分、netty 模块裁剪、bcpkix 轻量化——均需实测收益，不盲动

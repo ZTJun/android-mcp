@@ -12,7 +12,7 @@
 - **本地执行**：MCP server 内嵌在 APK（Ktor Netty + 官方 MCP Kotlin SDK），无需电脑
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token，任何 MCP 客户端可接入
 
-关键文档：设计 `docs/superpowers/specs/`、实现计划 `docs/superpowers/plans/`、面向用户介绍 `README.md`。
+关键文档：设计 `docs/superpowers/specs/`、实现计划 `docs/superpowers/plans/`、面向用户介绍 `README.md`、UI/UX 开发规范 `docs/UI-GUIDELINES.md`（设计令牌/页面模板/组件与图标政策，写 UI 前必读）。
 
 ## 架构速览
 
@@ -65,7 +65,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 7. **功能矩阵语义**：基准首选通道必须 ∩ 启用矩阵（禁用通道不可被路由）；`pressKey` 走 isSuccess 谓词（a11y 返回 false = 失败 → fallback）；forced 通道 ∈ enabled 时严格（失败即抛），∉ 时先试后 fallback
 8. **前台服务**：onDestroy 用独立 scope 停 server（先 cancel 再 launch 会丢失停止）；配置收集器加 `.drop(1)` 防首启冗余重启；`collectorsStarted` 防 START_STICKY 重复收集器
 9. **Manifest 类名一致性**：`McpServerService` 必须是 Service 子类（launcher object 叫 `McpServerLauncher`）；`AndroidMcpApp.instance` companion 供非 Context 环境（ToolDefinitions/DeviceStateBuilder）访问 container（`ActivityThread.currentApplication()` 是 @hide 不可用）
-10. **Compose 约定**：BOM 2024.12.01 无 `collectAsState()` 无参重载（plain Flow 必须 `collectAsState(initial = ...)`）；material-icons-extended 需显式依赖；LazyColumn 键必须唯一（AppLogger.Entry.seq）
+10. **Compose 约定**：BOM 2024.12.01 无 `collectAsState()` 无参重载（plain Flow 必须 `collectAsState(initial = ...)`）；图标只用 material-icons-core + 手工 vector（见 docs/UI-GUIDELINES.md 第 7 节，全部经 `ui/icon/McpIcons` 引用）；LazyColumn 键必须唯一（AppLogger.Entry.seq）
 11. **MCP 客户端行为**（对任何客户端生效）：会话无 TTL；server（engine/进程）重启后旧会话全部失效报 "Session not found"；token 变更已不重启 server（热更新）；客户端须在收到 "Session not found" 后自动重建 initialize；通知类（notifications/initialized）无响应体属正常；响应可能是 SSE 或纯 JSON 双格式
 12. **Shizuku 命令执行走持久 shell**：`ShizukuManager` 复用单个长活 `sh` 进程（ShellMarkerProtocol 标记协议 + shellLock 串行化，超时/daemon 重启自动重建）。**勿改回每命令一次 `Shizuku.newProcess`**：ShizukuRemoteProcess 把每个进程对象放进静态 CACHE，短命进程 binderDied 不触发，每调用永久泄漏 ~1 个 binder proxy + 1 个 death recipient（长跑内存增长的根因，已实测验证）；`alive()` 在 daemon 死后会 NPE（remote 被置 null），须 runCatching 包裹
 13. **全局节拍器 UiTicker（100Hz）**：所有周期 UI 更新（日志自动刷新/Device Tab 状态刷新）注册为订阅者，按间隔倍数到期执行；订阅者各自子协程 + 1s 预算超时取消；跳过/失败/成功日志有策略（默认 OFF 不刷屏，失败告警 5s 冷却）；页面不可见即注销订阅（DisposableEffect）；纯逻辑在 TickerEngine（JVM 可测），metrics 暴露给未来 WatchDog
