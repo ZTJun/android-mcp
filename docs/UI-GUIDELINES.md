@@ -155,7 +155,16 @@ val scheme = when {
 - 模拟器视觉回归清单（见 `.agents/AGENTS.md` 测试步骤）：深/浅两模式 × 动态取色开/关 × a11y 开启下各页滚动与点击
 - 新增 UI 若含列表必须复查语义合并与键唯一；新设置键必须 distinctUntilChanged
 
-## 9. 减包体评估（逐屏重构后统一判断）
+## 9. 减包体评估（终判，2026-08-16）
 
-- 立即项：移除 material-icons-extended 依赖（构建链减负，debug 安装提速）
-- 后续候选（评估后决定）：conscipt 原生库按 ABI 拆分、netty 模块裁剪、bcpkix 轻量化——均需实测收益，不盲动
+已做：移除 material-icons-extended → debug APK 84MB → **54MB**（-36%）。终态构成实测：dex ≈46MB、lib ≈7.9MB（conscrypt_jni.so × 4 ABI）、res ≈0.3MB。
+
+| 候选 | 终判 | 理由 |
+|---|---|---|
+| extended 图标移除 | ✅ 已完成 | 最大单项收益 |
+| ABI 拆分（.so 7.9MB → 单 ABI ~2MB） | ⏭ release 策略 | debug 通用 APK 服务于多 ABI 模拟器；发布期走 App Bundle 拆分 |
+| R8 minify（dex 46MB 可大幅压缩 netty/BC 未用类） | ⏭ release 策略 | debug 保持不混淆是刻意决策；发布期开启 |
+| netty 模块裁剪（传递依赖 trim） | ❌ 不做 | 收益 <5MB、API 断裂风险高 |
+| bcpkix 轻量化 | ❌ 不做 | 仅证书构造用，R8 后自然瘦身 |
+
+结论：debug 54MB 为合理终点；剩余收益全部归入未来发布策略（App Bundle + R8 + ABI split）。

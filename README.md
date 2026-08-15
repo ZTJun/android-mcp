@@ -142,7 +142,7 @@ press_key home → tap 设置 → tap 应用 → tap 查看所有应用
 ## 开发
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 94 个 JVM 单测（router/parser/codec/auth/ticker/tls）
+./gradlew :app:testDebugUnitTest    # 112 个 JVM 单测（router/parser/codec/auth/ticker/tls/a11y）
 ./gradlew :app:assembleDebug
 ```
 

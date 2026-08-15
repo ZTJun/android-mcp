@@ -37,7 +37,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 ## 测试准则
 
 - **JVM 单测只测纯逻辑**（codec/parser/router/registry/auth/ticker），集中在 `app/src/test/`；Android 框架类（a11y/shizuku/Ktor 服务）**不引入 Robolectric**，一律靠模拟器/真机验证
-- 测试命令：`./gradlew :app:testDebugUnitTest`（94 个 JVM 单测）与 `./gradlew :app:assembleDebug`（构建）
+- 测试命令：`./gradlew :app:testDebugUnitTest`（112 个 JVM 单测）与 `./gradlew :app:assembleDebug`（构建）
 - Kotlin 的 `assert()` 在 JVM 默认禁用（静默空操作）——测试断言必须用 JUnit（`assertEquals/assertNotEquals/assertThrows/assertTrue`）
 - 新增纯逻辑模块应配套 JVM 单测；设备交互行为改动需在模拟器上回归（流程见 `.agents/AGENTS.md`）
 - 修改 `libs.versions.toml` 或构建配置后必须全量 `clean` 再构建
@@ -71,7 +71,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 13. **全局节拍器 UiTicker（100Hz）**：所有周期 UI 更新（日志自动刷新/Device Tab 状态刷新）注册为订阅者，按间隔倍数到期执行；订阅者各自子协程 + 1s 预算超时取消；跳过/失败/成功日志有策略（默认 OFF 不刷屏，失败告警 5s 冷却）；页面不可见即注销订阅（DisposableEffect）；纯逻辑在 TickerEngine（JVM 可测），metrics 暴露给未来 WatchDog
 14. **:log 进程配置一律走 intent extra**：`:log` 进程的 DataStore 是多进程实例、非实时——同进程重读会拿到主进程刚写入前的陈旧快照（曾实测把危险调试配置"恢复"回去）。`LogServerLauncher.start/pushConfig/restart` 由主进程读出实时值经 extra 下发；服务已启动且无 extra 时**绝不重读 DataStore**（仅首次启动兜底）
 15. **DataStore 流必须 distinctUntilChanged**：DataStore 任何 key 写入都会重发整个 Preferences，`data.map { it[key] }` 的派生流会重放旧值——缺失 distinct 会导致"改无关配置也重启 server/重注册 11 个工具"
-16. **列表类 Compose UI 加 `semantics(mergeDescendants = true)`**：a11y 开启时逐节点语义查询会与滚动形成"查询→失效→重布局"反馈循环（perfetto 实测单帧 47 次全量重布局/977 item 重组，最坏帧 335ms；合并后 4 次/142 item、49ms）。AppLogger 的 latest.log 为**追加模式**（FileWriter append），勿改回截断（跨重启持久 + 外部追加安全）
+16. **列表类 Compose UI 加 `semantics(mergeDescendants = true)`**：a11y 开启时逐节点语义查询会与滚动形成"查询→失效→重布局"反馈循环（perfetto 实测单帧 47 次全量重布局/977 item 重组，最坏帧 335ms；合并后 4 次/142 item、49ms）。**a11y 建树铁律**：`McpAccessibilityService.onAccessibilityEvent` 只做 O(1) 记账（拷贝事件字段 + `registry.touch()`），建树必须走 EventGate 分级（CONTENT_CHANGED 永不建树）+ BuildDebouncer 防抖 + 后台单线程 executor——**勿在事件回调主线程建树**（自卡实证 20-38ms/次）；快照新鲜度靠 `snapshot()` 400ms 树龄兜底。AppLogger 的 latest.log 为**追加模式**（FileWriter append），勿改回截断（跨重启持久 + 外部追加安全）
 17. **调试模式安全**：默认关闭、默认仅本机绑定；免 token 生效条件 = 调试模式开启 且 对应端点勾选；"局域网/公共网络"在代码层同为 `::` 双栈（同时放行 IPv4/IPv6），UI 需红字警告无凭据暴露风险；调试配置变更走 server 重启（会话丢失是已知行为）
 18. **局域网 TLS 铁律**（多轮实验+社区取证结论，勿重走弯路）：
     - **平台 Conscrypt（com.android.org.conscrypt）引擎在 Netty 管道内不可用**：握手报 `SSLHandshakeException: Read error: ... I/O error during system call, Success`；且其 `getApplicationProtocol()` 返回 null 触发 KTOR-5065 ALPN 断言。**必须打包 `org.conscrypt`**（`Security.insertProviderAt(Conscrypt.newProvider(), 1)`，幂等）
@@ -104,10 +104,12 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - **体验**：日志页滑动卡顿修复（根因：a11y 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实证单帧 47 次全量重布局/977 item 重组、最坏帧 335ms；`semantics(mergeDescendants=true)` 后 4 次/142 item、49ms；日志页 MCP 操作 360ms 惩罚同时消除）；a11y 截图 380ms 节流（不再 fallback shizuku）；自动基准只测只读操作（消除状态栏/音量副作用）；wait_for_element 单一 deadline + 轮询预算兜底 + 事件流活性判定（消除最坏 2×timeout）；Device Tab 通道状态 2s 主动刷新；日志架构重构（latest.log 追加落盘 + :log 进程 HTTP 端点 /logs?tail=N、/logs/stream SSE + 日志页行数选择/自动刷新）
 - **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
 - **安全**：局域网 TLS（打包 Conscrypt + 自签 PKCS12，默认开、可关退回明文）＋ Server Tab 证书指纹展示 + 二维码 token 传参（`?token=` 仅 TLS 放行）+ `scripts/mcp.py` 支持 https/指纹 pinning/URL token
+- **体验**：MD3 逐屏重构（动态取色+固定回退、CenterAlignedTopAppBar、卡片层级、引导页 Self-Select 规范）+ 图标瘦身（弃 material-icons-extended，APK 84→54MB）+ a11y 建树链路重构（EventGate 分级/防抖/后台建树/自包过滤/预取——根治滚动自卡，最坏帧 335ms→32ms）+ mcp.py RAW 输出模式
 
 ### 剩余目标（v1.1 候选）
 
 - **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）
+- **a11y 全 pull 模型（后续方向）**：事件只 bump 版本、树仅在快照请求时建（带 TTL 缓存）、WaitForElement 事件阶段改 tick 驱动内部 pull——消除"无人消费的建树"。当前已落地前置（事件分级 + 防抖 + 后台建树 + snapshot 树龄兜底），全 pull 是架构级下一步，不急于实施
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
 - **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）
 - **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收）
