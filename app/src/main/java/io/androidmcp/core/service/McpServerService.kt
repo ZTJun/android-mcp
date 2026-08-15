@@ -15,6 +15,7 @@ import io.androidmcp.AndroidMcpApp
 import io.androidmcp.MainActivity
 import io.androidmcp.R
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.log.LogServerLauncher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -94,6 +95,15 @@ class McpServerService : Service() {
                     if (server.running.value) {
                         AppLogger.log("INFO", "Service", "feature matrix changed, syncing tools")
                         app.container.toolController.syncTools()
+                    }
+                }
+            }
+
+            // token 变更 → 热推送给 :log 日志服务（主 server 不重启，见 McpHttpServer 热更新）
+            scope.launch {
+                settings.accessToken.drop(1).collect { newToken ->
+                    if (settings.logServerEnabled.first()) {
+                        LogServerLauncher.pushToken(this@McpServerService, newToken)
                     }
                 }
             }

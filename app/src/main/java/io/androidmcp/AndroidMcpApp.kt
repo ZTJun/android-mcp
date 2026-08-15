@@ -1,6 +1,7 @@
 package io.androidmcp
 
 import android.app.Application
+import android.os.Process
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,11 @@ class AndroidMcpApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // :log 等子进程不初始化 container（myProcessName 在旧 API 可能为 null，兜底按主进程处理）
+        val processName = Process.myProcessName() ?: packageName
+        if (processName != packageName) return
         instance = this
+        AppLogger.init(this)
         container = AppContainer(this)
         appScope.launch {
             try {

@@ -27,6 +27,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val BIND_HOST = stringPreferencesKey("bind_host")
         val PORT = intPreferencesKey("server_port")
         val SERVER_ENABLED = booleanPreferencesKey("server_enabled")
+        val LOG_SERVER_ENABLED = booleanPreferencesKey("log_server_enabled")
         val MATRIX = stringPreferencesKey("feature_matrix")
         val BENCHMARK = stringPreferencesKey("benchmark_results")
     }
@@ -46,6 +47,9 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
     /** server 期望开关状态（持久化；进程被杀后据此恢复或保持停止） */
     val serverEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.SERVER_ENABLED] ?: false }.distinctUntilChanged()
+
+    val logServerEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.LOG_SERVER_ENABLED] ?: false }
 
     val featureMatrix: Flow<Map<Operation, Set<Channel>>> =
         context.dataStore.data.map { prefs ->
@@ -86,6 +90,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setServerEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SERVER_ENABLED] = enabled }
+    }
+
+    suspend fun setLogServerEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.LOG_SERVER_ENABLED] = enabled }
     }
 
     suspend fun setEnabled(operation: Operation, channel: Channel, enabled: Boolean) {
