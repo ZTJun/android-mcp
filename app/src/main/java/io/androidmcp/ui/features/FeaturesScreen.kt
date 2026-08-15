@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import io.androidmcp.ui.components.FilledCard
+import io.androidmcp.ui.components.operationLabels
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -45,18 +46,6 @@ import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private val operationLabels = mapOf(
-    Operation.SNAPSHOT to "UI 快照",
-    Operation.TAP to "点击",
-    Operation.SWIPE to "滑动",
-    Operation.LONG_PRESS to "长按",
-    Operation.DOUBLE_TAP to "双击",
-    Operation.TYPE_TEXT to "文本输入",
-    Operation.PRESS_KEY to "按键",
-    Operation.SCREENSHOT to "截屏",
-    Operation.LIST_APPS to "应用列表",
-)
-
 @Composable
 fun FeaturesScreen(
     app: AppContainer,
@@ -72,8 +61,6 @@ fun FeaturesScreen(
 
     val scope = rememberCoroutineScope()
     val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
-    var benchmarking by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -152,17 +139,6 @@ fun FeaturesScreen(
                     modifier = Modifier.width(72.dp),
                 )
             }
-        }
-
-        // ---- 基准测试 ----
-        item { SectionTitle("基准测试") }
-        item {
-            BenchmarkCard(
-                app = app,
-                scope = scope,
-                benchmarking = benchmarking,
-                onBenchmarkingChange = { benchmarking = it },
-            )
         }
     }
 }
@@ -319,12 +295,26 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
                 shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
             ) { Text("公共网络") }
         }
-        Text(
-            "公共网络（危险）：服务暴露到公网；局域网/公共网络均绑定双栈 ::（IPv4+IPv6）。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+        when (bindChoice) {
+            0 -> Text(
+                "仅本机地址可访问",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            1 -> Text(
+                "局域网内设备可访问",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            else -> Text(
+                "公共网络（危险）：服务暴露到公网；局域网/公共网络均绑定双栈 ::（IPv4+IPv6）。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
 
         ListItem(
             headlineContent = { Text("局域网 HTTPS（自签证书）") },
@@ -377,68 +367,5 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
                 )
             },
         )
-    }
-}
-
-@Composable
-private fun BenchmarkCard(
-    app: AppContainer,
-    scope: CoroutineScope,
-    benchmarking: Boolean,
-    onBenchmarkingChange: (Boolean) -> Unit,
-) {
-    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
-    FilledCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    McpIcons.Speed,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.size(8.dp))
-                Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Button(
-                    enabled = !benchmarking,
-                    onClick = {
-                        scope.launch {
-                            onBenchmarkingChange(true)
-                            try {
-                                app.benchmark.run()
-                                AppLogger.log("INFO", "Benchmark", "benchmark completed")
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
-                            } finally {
-                                onBenchmarkingChange(false)
-                            }
-                        }
-                    },
-                ) { Text(if (benchmarking) "测试中…" else "重新测试") }
-            }
-            Spacer(Modifier.height(8.dp))
-            Operation.entries.forEach { op ->
-                val byChannel = benchmark[op] ?: return@forEach
-                if (byChannel.isEmpty()) return@forEach
-                Row(Modifier.fillMaxWidth()) {
-                    Text(
-                        operationLabels[op] ?: op.name,
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
-                        Modifier.padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
     }
 }

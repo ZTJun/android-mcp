@@ -5,25 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +46,6 @@ import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
 import io.androidmcp.ui.components.FilledCard
-import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -70,6 +64,7 @@ fun LogsScreen(
     onCustomInputChange: (String) -> Unit,
     autoRefresh: Boolean,
     onAutoRefreshChange: (Boolean) -> Unit,
+    appBarRefreshTick: Int,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -80,6 +75,7 @@ fun LogsScreen(
     val logsSuccessCode by app.settings.tickerLogsSuccessLog.collectAsState(initial = "off")
     val logsSkipCode by app.settings.tickerLogsSkipLog.collectAsState(initial = "off")
 
+    // 自动刷新由 UiTicker 驱动本地计数；AppBar 右上角刷新按钮经 appBarRefreshTick 触发
     var refreshTick by remember { mutableIntStateOf(0) }
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -98,7 +94,7 @@ fun LogsScreen(
         }
     }
 
-    LaunchedEffect(refreshTick, requestedLines) {
+    LaunchedEffect(refreshTick, appBarRefreshTick, requestedLines) {
         lines = withContext(Dispatchers.IO) {
             AppLogger.readTailLines(logFile, requestedLines)
         }
@@ -180,27 +176,23 @@ fun LogsScreen(
             }
         }
 
-        // 显示设置卡（行数 Radio + 自定义输入 + 自动刷新 ListItem）
+        // 显示设置卡：行数 SegmentedButtons + 自定义输入；自动刷新经分割线与显示设置同卡分隔
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("显示设置", style = MaterialTheme.typography.titleMedium)
                 Text("显示行数", style = MaterialTheme.typography.labelLarge)
-                listOf(
-                    "100" to "最近 100 行",
-                    "500" to "最近 500 行",
-                    "1000" to "最近 1000 行",
-                    "custom" to "自定义…",
-                ).forEach { (value, label) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onLineChoiceChange(value) }
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = lineChoice == value, onClick = { onLineChoiceChange(value) })
-                        Spacer(Modifier.width(12.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(
+                        "100" to "100",
+                        "500" to "500",
+                        "1000" to "1000",
+                        "custom" to "自定义",
+                    ).forEachIndexed { index, (value, label) ->
+                        SegmentedButton(
+                            selected = lineChoice == value,
+                            onClick = { onLineChoiceChange(value) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 4),
+                        ) { Text(label) }
                     }
                 }
                 if (lineChoice == "custom") {
@@ -213,22 +205,15 @@ fun LogsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                HorizontalDivider()
                 ListItem(
                     headlineContent = { Text("自动刷新") },
                     supportingContent = { Text("开启后：日志列表自动更新") },
                     trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalButton(onClick = { refreshTick++ }) {
-                                Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("刷新")
-                            }
-                            Spacer(Modifier.width(16.dp))
-                            Switch(
-                                checked = autoRefresh,
-                                onCheckedChange = { onAutoRefreshChange(it) },
-                            )
-                        }
+                        Switch(
+                            checked = autoRefresh,
+                            onCheckedChange = { onAutoRefreshChange(it) },
+                        )
                     },
                 )
             }

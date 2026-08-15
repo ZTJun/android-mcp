@@ -8,12 +8,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +38,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.a11y.A11yGuidance
 import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.router.Channel
+import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
 import io.androidmcp.ui.components.StatusBadge
+import io.androidmcp.ui.components.operationLabels
+import io.androidmcp.ui.icon.McpIcons
+import kotlinx.coroutines.launch
 
 @Composable
 fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
@@ -51,6 +63,9 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     )
     val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = "off")
     val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = "off")
+
+    val scope = rememberCoroutineScope()
+    var benchmarking by remember { mutableStateOf(false) }
 
     var channelTick by remember { mutableIntStateOf(0) }
     // 间隔/打印策略/连接状态变化 → 重新注册，设备页可见期间即时生效
@@ -76,8 +91,13 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 无 AppBar 仪表盘：页面大标题
-        Text("设备", style = MaterialTheme.typography.headlineMedium)
+        // 基准测试：置于设备页最上方
+        BenchmarkCard(
+            app = app,
+            scope = scope,
+            benchmarking = benchmarking,
+            onBenchmarkingChange = { benchmarking = it },
+        )
 
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,8 +163,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChannelRow(name: String, healthy: Boolean) {
-    Row(
+private fun ChannelRow(name: String, healthy: Boolean) {    Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -161,6 +180,69 @@ private fun ChannelRow(name: String, healthy: Boolean) {
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
+        }
+    }
+}
+
+@Composable
+private fun BenchmarkCard(
+    app: AppContainer,
+    scope: kotlinx.coroutines.CoroutineScope,
+    benchmarking: Boolean,
+    onBenchmarkingChange: (Boolean) -> Unit,
+) {
+    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
+    FilledCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    McpIcons.Speed,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Button(
+                    enabled = !benchmarking,
+                    onClick = {
+                        scope.launch {
+                            onBenchmarkingChange(true)
+                            try {
+                                app.benchmark.run()
+                                AppLogger.log("INFO", "Benchmark", "benchmark completed")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
+                            } finally {
+                                onBenchmarkingChange(false)
+                            }
+                        }
+                    },
+                ) { Text(if (benchmarking) "测试中…" else "重新测试") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Operation.entries.forEach { op ->
+                val byChannel = benchmark[op] ?: return@forEach
+                if (byChannel.isEmpty()) return@forEach
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        operationLabels[op] ?: op.name,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
+                        Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -44,7 +45,7 @@ private class Tab(
 private val tabs = listOf(
     Tab("MCP") { McpIcons.ServerTab },
     Tab("设备") { McpIcons.DeviceTab },
-    Tab("功能") { McpIcons.SettingsTab },
+    Tab("设置") { McpIcons.SettingsTab },
     Tab("日志") { McpIcons.LogsTab },
     Tab("关于") { McpIcons.InfoTab },
 )
@@ -59,8 +60,9 @@ fun MainScreen(app: AppContainer) {
     var logLineChoice by rememberSaveable { mutableStateOf("100") }
     var logCustomInput by rememberSaveable { mutableStateOf("") }
     var logAutoRefresh by rememberSaveable { mutableStateOf(true) }
+    var logRefreshTick by remember { mutableIntStateOf(0) }
 
-    // 功能页子页状态提升到 MainScreen：功能 Tab 显示子页时隐藏顶层 AppBar（避免双 AppBar）
+    // 设置页子页状态提升到 MainScreen：设置 Tab 显示子页时隐藏顶层 AppBar（避免双 AppBar）
     var featuresShowTickerDebug by rememberSaveable { mutableStateOf(false) }
 
     // force-stop/OEM 划掉杀后重开 App：期望状态为开且 server 未运行 → 自动拉起
@@ -70,8 +72,8 @@ fun MainScreen(app: AppContainer) {
         }
     }
 
-    // 设备 Tab 为无 AppBar 仪表盘（页面自带 headlineMedium 大标题）；功能 Tab 子页自带 TopAppBar
-    val showTopBar = selected != 1 && !(selected == 2 && featuresShowTickerDebug)
+    // 全部 Tab 统一 AppBar；设置页子页自带 TopAppBar 时隐藏顶层（避免双 AppBar）
+    val showTopBar = !(selected == 2 && featuresShowTickerDebug)
 
     Scaffold(
         topBar = {
@@ -82,6 +84,18 @@ fun MainScreen(app: AppContainer) {
                             tabs[selected].label,
                             style = MaterialTheme.typography.titleLarge,
                         )
+                    },
+                    actions = {
+                        if (selected == 3) {
+                            IconButton(onClick = { logRefreshTick++ }) {
+                                Icon(McpIcons.Refresh, contentDescription = "刷新")
+                            }
+                        }
+                        if (selected != 2) {
+                            IconButton(onClick = { selected = 2 }) {
+                                Icon(McpIcons.SettingsTab, contentDescription = "设置")
+                            }
+                        }
                     },
                 )
             }
@@ -111,10 +125,10 @@ fun MainScreen(app: AppContainer) {
                 },
                 label = "tab-switch",
             ) { tab ->
-                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, featuresShowTickerDebug, { featuresShowTickerDebug = it })
+                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, featuresShowTickerDebug, { featuresShowTickerDebug = it })
             }
         } else {
-            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, featuresShowTickerDebug, { featuresShowTickerDebug = it })
+            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, featuresShowTickerDebug, { featuresShowTickerDebug = it })
         }
     }
 }
@@ -130,6 +144,7 @@ private fun TabContent(
     onLogCustomInputChange: (String) -> Unit,
     logAutoRefresh: Boolean,
     onLogAutoRefreshChange: (Boolean) -> Unit,
+    logRefreshTick: Int,
     featuresShowTickerDebug: Boolean,
     onFeaturesShowTickerDebugChange: (Boolean) -> Unit,
 ) {
@@ -137,7 +152,7 @@ private fun TabContent(
         0 -> ServerScreen(app, modifier)
         1 -> DeviceScreen(app, modifier)
         2 -> FeaturesScreen(app, modifier, featuresShowTickerDebug, onFeaturesShowTickerDebugChange)
-        3 -> LogsScreen(app, modifier, logLineChoice, onLogLineChoiceChange, logCustomInput, onLogCustomInputChange, logAutoRefresh, onLogAutoRefreshChange)
+        3 -> LogsScreen(app, modifier, logLineChoice, onLogLineChoiceChange, logCustomInput, onLogCustomInputChange, logAutoRefresh, onLogAutoRefreshChange, logRefreshTick)
         else -> AboutScreen(modifier)
     }
 }
