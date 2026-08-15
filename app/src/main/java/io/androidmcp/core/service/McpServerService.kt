@@ -39,6 +39,13 @@ object McpServerLauncher {
     }
 }
 
+private data class DebugConfig(
+    val mode: Boolean,
+    val noTokenMCP: Boolean,
+    val noTokenLogs: Boolean,
+    val bind: String,
+)
+
 class McpServerService : Service() {
 
     companion object {
@@ -99,13 +106,38 @@ class McpServerService : Service() {
                 }
             }
 
-            // token 变更 → 热推送给 :log 日志服务（主 server 不重启，见 McpHttpServer 热更新）
+            // token 变更 → 热推送给 :log 日志服务（主 server 不重启，见 McpHttpServer 热更新；
+            // 配置整包下发，避免 :log 进程读陈旧 DataStore 快照）
             scope.launch {
-                settings.accessToken.drop(1).collect { newToken ->
+                settings.accessToken.drop(1).collect {
                     if (settings.logServerEnabled.first()) {
-                        LogServerLauncher.pushToken(this@McpServerService, newToken)
+                        LogServerLauncher.pushConfig(this@McpServerService, settings)
                     }
                 }
+            }
+
+            // 调试配置（模式/免 token/绑定）→ 重启 MCP server 与日志服务
+            // （两者都在启动时读快照；会话丢失是已知行为；日志服务快照走 intent extra，
+            // 因为 :log 进程的 DataStore 多进程实例读不到主进程刚写入的值）
+            scope.launch {
+                combine(
+                    settings.debugMode,
+                    settings.debugNoTokenMCP,
+                    settings.debugNoTokenLogs,
+                    settings.debugBind,
+                ) { mode, noMCP, noLogs, bind -> DebugConfig(mode, noMCP, noLogs, bind) }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect {
+                        AppLogger.log("INFO", "Service", "debug config changed, restarting servers")
+                        if (server.running.value) {
+                            server.stop()
+                            server.start()
+                        }
+                        if (settings.logServerEnabled.first()) {
+                            LogServerLauncher.restart(this@McpServerService, settings)
+                        }
+                    }
             }
         }
         return START_STICKY

@@ -36,20 +36,39 @@ import java.io.File
 import java.io.RandomAccessFile
 
 object LogServerLauncher {
-    fun start(context: Context) {
-        context.startService(Intent(context, LogServerService::class.java))
-    }
-
     fun stop(context: Context) {
         context.stopService(Intent(context, LogServerService::class.java))
     }
 
-    /** 主进程 token 轮换后推送新值；服务未运行则忽略（启动时会自读） */
-    fun pushToken(context: Context, token: String) {
-        context.startService(
-            Intent(context, LogServerService::class.java).putExtra(LogServerService.EXTRA_TOKEN, token),
-        )
+    /**
+     * 启动/热更新日志服务：配置全部由主进程 DataStore（实时）读出并经 intent extra 下发。
+     * 不要走无 extra 的 startService——:log 进程内 DataStore 是多进程实例、非实时，
+     * 同进程重读会拿到陈旧快照（曾实测把危险调试配置"恢复"回去）。
+     */
+    suspend fun start(context: Context, settings: SettingsRepository) {
+        context.startService(configIntent(context, settings))
     }
+
+    /** 主进程配置（token/调试快照）变更后推送；服务未运行则拉起 */
+    suspend fun pushConfig(context: Context, settings: SettingsRepository) {
+        context.startService(configIntent(context, settings))
+    }
+
+    suspend fun restart(context: Context, settings: SettingsRepository) {
+        stop(context)
+        context.startService(configIntent(context, settings))
+    }
+
+    private suspend fun configIntent(context: Context, settings: SettingsRepository): Intent =
+        Intent(context, LogServerService::class.java).apply {
+            putExtra(LogServerService.EXTRA_TOKEN, settings.accessToken.first())
+            val mode = settings.debugMode.first()
+            putExtra(LogServerService.EXTRA_DEBUG_MODE, mode)
+            if (mode) {
+                putExtra(LogServerService.EXTRA_NO_TOKEN_LOGS, settings.debugNoTokenLogs.first())
+                putExtra(LogServerService.EXTRA_DEBUG_BIND, settings.debugBind.first())
+            }
+        }
 }
 
 class LogServerService : Service() {
@@ -61,35 +80,75 @@ class LogServerService : Service() {
         const val STREAM_INITIAL_LINES = 100
         const val STREAM_POLL_MS = 500L
         const val EXTRA_TOKEN = "extra_token"
+        const val EXTRA_DEBUG_MODE = "extra_debug_mode"
+        const val EXTRA_NO_TOKEN_LOGS = "extra_no_token_logs"
+        const val EXTRA_DEBUG_BIND = "extra_debug_bind"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
+
+    @Volatile
     private var started = false
 
     @Volatile
     private var token: String = ""
 
+    /** 启动快照：主进程调试配置变更会重启本服务；401 拦截按快照放行，token 热推送不变 */
+    @Volatile
+    private var noToken = false
+
+    @Volatile
+    private var host = SettingsRepository.BIND_LOCALHOST
+
     private val logFile: File
         get() = File(filesDir, "logs/latest.log")
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // 主进程推送的 token 热更新（DataStore 多进程实例非实时，不能靠重读）
-        intent?.getStringExtra(EXTRA_TOKEN)?.let { token = it }
-        if (!started) {
-            started = true
-            scope.launch {
-                try {
+        val hasConfig = intent?.hasExtra(EXTRA_DEBUG_MODE) == true
+        scope.launch {
+            try {
+                intent?.getStringExtra(EXTRA_TOKEN)?.let { token = it }
+                val (debugMode, newNoToken, newHost) = if (hasConfig) {
+                    val mode = intent.getBooleanExtra(EXTRA_DEBUG_MODE, false)
+                    Triple(
+                        mode,
+                        mode && intent.getBooleanExtra(EXTRA_NO_TOKEN_LOGS, false),
+                        if (mode) {
+                            intent.getStringExtra(EXTRA_DEBUG_BIND) ?: SettingsRepository.BIND_LOCALHOST
+                        } else {
+                            SettingsRepository.BIND_LOCALHOST
+                        },
+                    )
+                } else if (!started) {
+                    // 无 extra 且首次启动（START_STICKY 重启/旧调用方）：进程新鲜，DataStore 读值可信
+                    val settings = SettingsRepository(applicationContext)
+                    if (token.isBlank()) token = settings.accessToken.first()
+                    val mode = settings.debugMode.first()
+                    Triple(
+                        mode,
+                        mode && settings.debugNoTokenLogs.first(),
+                        if (mode) settings.debugBind.first() else SettingsRepository.BIND_LOCALHOST,
+                    )
+                } else {
+                    // 已运行且无配置 extra：保持现有配置，绝不重读 DataStore（陈旧快照会重放危险配置）
                     if (token.isBlank()) {
                         token = SettingsRepository(applicationContext).accessToken.first()
                     }
-                    startEngine()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.e("LogServer", "start failed", e)
-                    stopSelf()
+                    return@launch
                 }
+                if (!started || newNoToken != noToken || newHost != host) {
+                    noToken = newNoToken
+                    host = newHost
+                    android.util.Log.i("LogServer", "starting engine host=$host noToken=$noToken debugMode=$debugMode")
+                    startEngine()
+                    started = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("LogServer", "start failed", e)
+                stopSelf()
             }
         }
         return START_STICKY
@@ -106,11 +165,13 @@ class LogServerService : Service() {
         super.onDestroy()
     }
 
-    private fun startEngine() {
+    private suspend fun startEngine() {
+        engine?.stop(100, 500)
+        engine = null
         val file = logFile
-        engine = embeddedServer(CIO, host = "127.0.0.1", port = PORT) {
+        engine = embeddedServer(CIO, host = host, port = PORT) {
             intercept(ApplicationCallPipeline.Setup) {
-                if (!authorized(call.request.header(HttpHeaders.Authorization), token)) {
+                if (!noToken && !authorized(call.request.header(HttpHeaders.Authorization), token)) {
                     call.respond(HttpStatusCode.Unauthorized, """{"error":"unauthorized"}""")
                 }
             }

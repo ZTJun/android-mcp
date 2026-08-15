@@ -39,14 +39,21 @@ class McpHttpServer(
 
     @Volatile
     private var currentToken: String = ""
+
+    /** 启动快照：调试模式下免 token 放行；变更走 McpServerService 重启（token 热更新不受影响） */
+    @Volatile
+    private var noTokenAllowed = false
+
     private val scope = CoroutineScope(SupervisorJob())
     private var tokenCollector: Job? = null
 
     suspend fun start() {
         stop()
-        val host = settings.bindHost.first()
+        val debugMode = settings.debugMode.first()
+        val host = if (debugMode) settings.debugBind.first() else settings.bindHost.first()
         val port = settings.serverPort.first()
         currentToken = settings.ensureToken()
+        noTokenAllowed = debugMode && settings.debugNoTokenMCP.first()
 
         toolController.syncTools()
 
@@ -54,6 +61,7 @@ class McpHttpServer(
             intercept(ApplicationCallPipeline.Setup) {
                 if (call.request.path() == "/mcp" &&
                     call.request.httpMethod != HttpMethod.Options &&
+                    !noTokenAllowed &&
                     !authorized(call.request.header(HttpHeaders.Authorization), currentToken)
                 ) {
                     call.respond(HttpStatusCode.Unauthorized, """{"error":"unauthorized"}""")

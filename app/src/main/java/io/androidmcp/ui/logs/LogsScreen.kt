@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,15 +41,17 @@ import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.log.LogServerLauncher
+import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.core.tick.LogVerbosity
+import io.androidmcp.core.tick.SubscriberLogPolicy
+import io.androidmcp.core.tick.UiTicker
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val MAX_CUSTOM_LINES = 5000
-private const val AUTO_REFRESH_INTERVAL_MS = 5000L
 
 @Composable
 fun LogsScreen(
@@ -66,6 +69,10 @@ fun LogsScreen(
 
     val logServerOn by app.settings.logServerEnabled.collectAsState(initial = false)
 
+    val logsIntervalMs by app.settings.tickerLogsIntervalMs.collectAsState(initial = SettingsRepository.DEFAULT_LOGS_INTERVAL_MS)
+    val logsSuccessCode by app.settings.tickerLogsSuccessLog.collectAsState(initial = "off")
+    val logsSkipCode by app.settings.tickerLogsSkipLog.collectAsState(initial = "off")
+
     var refreshTick by remember { mutableIntStateOf(0) }
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -80,7 +87,7 @@ fun LogsScreen(
 
     LaunchedEffect(Unit) {
         if (app.settings.logServerEnabled.first()) {
-            LogServerLauncher.start(context)
+            LogServerLauncher.start(context, app.settings)
         }
     }
 
@@ -90,12 +97,23 @@ fun LogsScreen(
         }
     }
 
-    LaunchedEffect(autoRefresh) {
-        if (autoRefresh) refreshTick++
-        while (autoRefresh) {
-            delay(AUTO_REFRESH_INTERVAL_MS)
-            refreshTick++
+    // 间隔/打印策略变化 → DisposableEffect 重新注册，日志页可见期间即时生效
+    DisposableEffect(autoRefresh, logsIntervalMs, logsSuccessCode, logsSkipCode) {
+        val registration = if (autoRefresh) {
+            UiTicker.register(
+                "logs-refresh",
+                intervalTicks = (logsIntervalMs.coerceIn(1, 60000) / 10L).coerceAtLeast(1L),
+                logPolicy = SubscriberLogPolicy(
+                    success = LogVerbosity.fromCode(logsSuccessCode),
+                    skip = LogVerbosity.fromCode(logsSkipCode),
+                ),
+            ) {
+                refreshTick++
+            }
+        } else {
+            null
         }
+        onDispose { registration?.close() }
     }
 
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,7 +136,7 @@ fun LogsScreen(
                         scope.launch {
                             app.settings.setLogServerEnabled(want)
                             if (want) {
-                                LogServerLauncher.start(context)
+                                LogServerLauncher.start(context, app.settings)
                             } else {
                                 LogServerLauncher.stop(context)
                             }

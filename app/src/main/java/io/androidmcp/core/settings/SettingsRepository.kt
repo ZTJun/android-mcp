@@ -30,6 +30,23 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val LOG_SERVER_ENABLED = booleanPreferencesKey("log_server_enabled")
         val MATRIX = stringPreferencesKey("feature_matrix")
         val BENCHMARK = stringPreferencesKey("benchmark_results")
+        val DEBUG_MODE = booleanPreferencesKey("debug_mode")
+        val DEBUG_NO_TOKEN_MCP = booleanPreferencesKey("debug_no_token_mcp")
+        val DEBUG_NO_TOKEN_LOGS = booleanPreferencesKey("debug_no_token_logs")
+        val DEBUG_BIND = stringPreferencesKey("debug_bind")
+        val TICKER_LOGS_INTERVAL_MS = intPreferencesKey("ticker_logs_interval_ms")
+        val TICKER_DEVICE_INTERVAL_MS = intPreferencesKey("ticker_device_interval_ms")
+        val TICKER_LOGS_SUCCESS_LOG = stringPreferencesKey("ticker_logs_success_log")
+        val TICKER_LOGS_SKIP_LOG = stringPreferencesKey("ticker_logs_skip_log")
+        val TICKER_DEVICE_SUCCESS_LOG = stringPreferencesKey("ticker_device_success_log")
+        val TICKER_DEVICE_SKIP_LOG = stringPreferencesKey("ticker_device_skip_log")
+    }
+
+    companion object {
+        const val BIND_LOCALHOST = "127.0.0.1"
+        const val BIND_DUAL_STACK = "::"
+        const val DEFAULT_LOGS_INTERVAL_MS = 5000
+        const val DEFAULT_DEVICE_INTERVAL_MS = 2000
     }
 
     val onboardingComplete: Flow<Boolean> =
@@ -55,12 +72,44 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         context.dataStore.data.map { prefs ->
             val raw = prefs[Keys.MATRIX]
             if (raw.isNullOrBlank()) defaultMatrix() else raw.toMatrix().ifEmpty { defaultMatrix() }
-        }
+        }.distinctUntilChanged()
 
     val benchmarkResults: Flow<Map<Operation, Map<Channel, Long>>> =
         context.dataStore.data.map { prefs ->
             prefs[Keys.BENCHMARK]?.toBenchmark() ?: emptyMap()
         }
+
+    val debugMode: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_MODE] ?: false }.distinctUntilChanged()
+
+    val debugNoTokenMCP: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_MCP] ?: false }.distinctUntilChanged()
+
+    val debugNoTokenLogs: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_LOGS] ?: false }.distinctUntilChanged()
+
+    val debugBind: Flow<String> =
+        context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST }.distinctUntilChanged()
+
+    val tickerLogsIntervalMs: Flow<Int> =
+        context.dataStore.data.map { it[Keys.TICKER_LOGS_INTERVAL_MS] ?: DEFAULT_LOGS_INTERVAL_MS }
+            .distinctUntilChanged()
+
+    val tickerDeviceIntervalMs: Flow<Int> =
+        context.dataStore.data.map { it[Keys.TICKER_DEVICE_INTERVAL_MS] ?: DEFAULT_DEVICE_INTERVAL_MS }
+            .distinctUntilChanged()
+
+    val tickerLogsSuccessLog: Flow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_LOGS_SUCCESS_LOG] ?: "off" }.distinctUntilChanged()
+
+    val tickerLogsSkipLog: Flow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_LOGS_SKIP_LOG] ?: "off" }.distinctUntilChanged()
+
+    val tickerDeviceSuccessLog: Flow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SUCCESS_LOG] ?: "off" }.distinctUntilChanged()
+
+    val tickerDeviceSkipLog: Flow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SKIP_LOG] ?: "off" }.distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -109,6 +158,46 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setBenchmarkResults(results: Map<Operation, Map<Channel, Long>>) {
         context.dataStore.edit { it[Keys.BENCHMARK] = results.toCodec() }
+    }
+
+    suspend fun setDebugMode(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DEBUG_MODE] = enabled }
+    }
+
+    suspend fun setDebugNoTokenMCP(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DEBUG_NO_TOKEN_MCP] = enabled }
+    }
+
+    suspend fun setDebugNoTokenLogs(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DEBUG_NO_TOKEN_LOGS] = enabled }
+    }
+
+    suspend fun setDebugBind(host: String) {
+        context.dataStore.edit { it[Keys.DEBUG_BIND] = host }
+    }
+
+    suspend fun setTickerLogsIntervalMs(ms: Int) {
+        context.dataStore.edit { it[Keys.TICKER_LOGS_INTERVAL_MS] = ms }
+    }
+
+    suspend fun setTickerDeviceIntervalMs(ms: Int) {
+        context.dataStore.edit { it[Keys.TICKER_DEVICE_INTERVAL_MS] = ms }
+    }
+
+    suspend fun setTickerLogsSuccessLog(code: String) {
+        context.dataStore.edit { it[Keys.TICKER_LOGS_SUCCESS_LOG] = code }
+    }
+
+    suspend fun setTickerLogsSkipLog(code: String) {
+        context.dataStore.edit { it[Keys.TICKER_LOGS_SKIP_LOG] = code }
+    }
+
+    suspend fun setTickerDeviceSuccessLog(code: String) {
+        context.dataStore.edit { it[Keys.TICKER_DEVICE_SUCCESS_LOG] = code }
+    }
+
+    suspend fun setTickerDeviceSkipLog(code: String) {
+        context.dataStore.edit { it[Keys.TICKER_DEVICE_SKIP_LOG] = code }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =
