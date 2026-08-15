@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,11 +19,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
+import io.androidmcp.ui.components.FilledCard
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -151,69 +153,83 @@ fun LogsScreen(
 
         // 端点信息（服务开启时展示）
         AnimatedVisibility(logServerOn) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("端点", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-                Text(
-                    "http://127.0.0.1:8081/logs?tail=100",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    "http://127.0.0.1:8081/logs/stream（SSE 实时流）",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    "curl -H \"Authorization: Bearer <token>\" \"http://127.0.0.1:8081/logs?tail=100\"",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    "端口 8081 需通过 adb forward 或局域网直连访问",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        // 控件行
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf("100", "500", "1000", "custom").forEach { choice ->
-                    FilterChip(
-                        selected = lineChoice == choice,
-                        onClick = { onLineChoiceChange(choice) },
-                        label = { Text(if (choice == "custom") "自定义" else choice) },
+            FilledCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("端点", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "http://127.0.0.1:8081/logs?tail=100",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "http://127.0.0.1:8081/logs/stream（SSE 实时流）",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "curl -H \"Authorization: Bearer <token>\" \"http://127.0.0.1:8081/logs?tail=100\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        "端口 8081 需通过 adb forward 或局域网直连访问",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (lineChoice == "custom") {
-                OutlinedTextField(
-                    value = customInput,
-                    onValueChange = { input ->
-                        onCustomInputChange(input.filter { it.isDigit() }.take(4))
-                    },
-                    label = { Text("行数（1-$MAX_CUSTOM_LINES）") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = { refreshTick++ }) {
-                    Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("刷新")
+        }
+
+        // 显示设置卡（行数 Radio + 自定义输入 + 自动刷新 ListItem）
+        FilledCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("显示设置", style = MaterialTheme.typography.titleMedium)
+                Text("显示行数", style = MaterialTheme.typography.labelLarge)
+                listOf(
+                    "100" to "最近 100 行",
+                    "500" to "最近 500 行",
+                    "1000" to "最近 1000 行",
+                    "custom" to "自定义…",
+                ).forEach { (value, label) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onLineChoiceChange(value) }
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = lineChoice == value, onClick = { onLineChoiceChange(value) })
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
-                Spacer(Modifier.width(16.dp))
-                Text("自动刷新", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.width(8.dp))
-                Switch(
-                    checked = autoRefresh,
-                    onCheckedChange = { onAutoRefreshChange(it) },
+                if (lineChoice == "custom") {
+                    OutlinedTextField(
+                        value = customInput,
+                        onValueChange = { input -> onCustomInputChange(input.filter { it.isDigit() }.take(4)) },
+                        label = { Text("行数（1-$MAX_CUSTOM_LINES）") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                ListItem(
+                    headlineContent = { Text("自动刷新") },
+                    supportingContent = { Text("开启后：日志列表自动更新") },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalButton(onClick = { refreshTick++ }) {
+                                Icon(McpIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("刷新")
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Switch(
+                                checked = autoRefresh,
+                                onCheckedChange = { onAutoRefreshChange(it) },
+                            )
+                        }
+                    },
                 )
             }
         }
