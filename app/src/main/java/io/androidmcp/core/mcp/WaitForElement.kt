@@ -28,8 +28,9 @@ object WaitForElement {
     }
 
     /**
-     * 订阅 a11y 事件流等待条件成立。若 a11y 通道不可用（事件流无更新），
-     * 退化为轮询 snapshot（500ms 间隔）。
+     * 订阅 a11y 事件流等待条件成立；事件阶段只占用 timeoutMs 的一部分预算，
+     * 末尾始终预留轮询兜底窗口（a11y 事件停流/漏发时由快照补查），总量封顶于 timeoutMs。
+     * a11y 从未发布过事件（version==0）时全程轮询 snapshot（500ms 间隔）。
      */
     suspend fun wait(
         router: ChannelRouter,
@@ -45,8 +46,13 @@ object WaitForElement {
             if (appear) node else if (node == null) MARKER else null
         }
 
-        val eventDriven = if (registry.version.value > 0) {
-            withTimeoutOrNull(timeoutMs) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+
+        // 预留末尾轮询预算：事件阶段 = timeoutMs - reserve，轮询阶段复用同一 deadline
+        val reserve = minOf(1000L, timeoutMs / 2)
+        val eventBudget = timeoutMs - reserve
+        val eventDriven = if (registry.version.value > 0 && eventBudget > 0) {
+            withTimeoutOrNull(eventBudget) {
                 registry.live
                     .filter { it.timestamp > 0 }
                     .map { matchesSnapshot(it.root) }
@@ -58,8 +64,7 @@ object WaitForElement {
             return if (appear) true to eventDriven else true to null
         }
 
-        // 事件流超时未命中 → 轮询兜底（双通道均启用时仍有快照变化）
-        val deadline = System.currentTimeMillis() + timeoutMs
+        // 事件阶段未命中（预算耗尽/无事件流）→ 轮询兜底，不越过 deadline
         while (System.currentTimeMillis() < deadline) {
             val snap = try {
                 router.snapshot(forced = null)
@@ -70,7 +75,9 @@ object WaitForElement {
             }
             val node = snap?.root?.let { matchesSnapshot(it) }
             if (node != null) return if (appear) true to node else true to null
-            delay(500)
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0) break
+            delay(minOf(500, left))
         }
         return false to null
     }
