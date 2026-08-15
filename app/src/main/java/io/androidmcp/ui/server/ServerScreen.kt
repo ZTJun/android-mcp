@@ -52,12 +52,20 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val running by app.httpServer.running.collectAsState(initial = false)
     val debugMode by app.settings.debugMode.collectAsState(initial = false)
     val debugBind by app.settings.debugBind.collectAsState(initial = SettingsRepository.BIND_LOCALHOST)
+    val debugBindLabel by app.settings.debugBindLabel.collectAsState(initial = 0)
     val lanTlsEnabled by app.settings.lanTlsEnabled.collectAsState(initial = true)
     val tlsPort by app.settings.tlsPort.collectAsState(initial = SettingsRepository.DEFAULT_TLS_PORT)
 
     // 与 McpHttpServer 一致：调试模式用 debugBind，否则用 bindHost；局域网（::）+ 开关 = TLS
     val effectiveHost = if (debugMode) debugBind else host
     val lanTls = effectiveHost == SettingsRepository.BIND_DUAL_STACK && lanTlsEnabled
+    // 监听地址档位（0=仅本机 1=局域网 2=公共网络）：与功能页分段按钮同源（debugBindLabel）
+    val bindLabel = if (debugMode) debugBindLabel else if (host == SettingsRepository.BIND_LOCALHOST) 0 else 1
+    val bindLabelText = when (bindLabel) {
+        0 -> "仅本机"
+        1 -> "局域网"
+        else -> "公共网络"
+    }
     // 局域网 IP：网络可能晚就绪，有限重试避免一次性 remember 拿到 null 后永久失效
     val lanIp by produceState<String?>(initialValue = null) {
         var attempt = 0
@@ -69,7 +77,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
     }
-    // 首次调用可能触发 AndroidKeyStore 证书生成，放 IO 线程避免主线程卡顿
+    // 首次调用可能触发证书生成/加载，放 IO 线程避免主线程卡顿
     val fingerprint by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { app.tlsCert.fingerprint() }
     }
@@ -120,21 +128,21 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 when {
                     effectiveHost == SettingsRepository.BIND_LOCALHOST -> {
                         Text("http://127.0.0.1:$port/mcp", style = MaterialTheme.typography.bodyLarge)
-                        Text("绑定: 仅本机", style = MaterialTheme.typography.bodySmall)
+                        Text("绑定: $bindLabelText", style = MaterialTheme.typography.bodySmall)
                     }
                     !lanTls -> {
                         Text("http://$effectiveHost:$port/mcp", style = MaterialTheme.typography.bodyLarge)
-                        Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
+                        Text("绑定: $bindLabelText", style = MaterialTheme.typography.bodySmall)
                     }
                     else -> {
                         if (tlsPort != port) {
                             Text("http://127.0.0.1:$port/mcp（本机）", style = MaterialTheme.typography.bodyLarge)
                         }
                         Text(
-                            "https://${lanIp ?: "IP 获取失败"}:$tlsPort/mcp（局域网）",
+                            "https://${lanIp ?: "IP 获取失败"}:$tlsPort/mcp",
                             style = MaterialTheme.typography.bodyLarge,
                         )
-                        Text("绑定: 局域网", style = MaterialTheme.typography.bodySmall)
+                        Text("绑定: $bindLabelText", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "证书指纹 (SHA-256)",
@@ -189,8 +197,8 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        // 局域网接入（扫码）：FilledCard + 明文警告（error）。token 非空恒显——
-        // 本机绑定也展示二维码（127.0.0.1 内容），避免卡片整体消失让人误以为功能丢失
+        // 扫码接入：FilledCard（三档位共用一张卡，标题统一；档位小字在标题与二维码之间，
+        // 各档位注释在二维码下方按状态显示/隐藏）
         if (token.isNotBlank()) {
             val qrIp = if (effectiveHost == SettingsRepository.BIND_LOCALHOST) "127.0.0.1" else lanIp
             FilledCard(Modifier.fillMaxWidth()) {
@@ -207,8 +215,13 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.size(8.dp))
-                        Text("局域网接入（扫码）", style = MaterialTheme.typography.titleMedium)
+                        Text("扫码接入", style = MaterialTheme.typography.titleMedium)
                     }
+                    Text(
+                        "监听地址：$bindLabelText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     val qrContent = ServerEndpoint.qrContent(
                         tlsEnabled = lanTls,
                         ip = qrIp,
@@ -226,14 +239,14 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (effectiveHost == SettingsRepository.BIND_LOCALHOST) {
+                    if (bindLabel == 0) {
                         Text(
                             "当前仅绑定本机（127.0.0.1），其他设备无法访问该地址；切换到局域网绑定后即可扫码接入",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (!lanTls) {
+                    if (bindLabel != 0 && !lanTls) {
                         Text(
                             "明文 HTTP 模式：请将 token 放入 Authorization 头（URL 传参已被服务端拒绝）",
                             style = MaterialTheme.typography.bodySmall,
