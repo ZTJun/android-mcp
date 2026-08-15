@@ -2,7 +2,7 @@
 
   <h1>Android MCP</h1>
 
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License">
   <img src="https://img.shields.io/badge/platform-Android%2012+-blue" alt="Platform">
 
 </div>
@@ -159,4 +159,4 @@ python3 scripts/mcp.py press home
 
 ## License
 
-MIT
+[Apache License 2.0](LICENSE)

@@ -101,15 +101,18 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 
 - **内存**：长跑增长根因定位并修复（Shizuku per-call newProcess binder 泄漏 → 持久 shell，实测 binder 零增长）
 - **健壮性**：进程被杀自动恢复（server 期望状态持久化）；token 变更热更新（不重启 server）；a11y 断连引导（通知 + Device Tab 横幅深链）；全局 100Hz 节拍器（订阅者超时取消/跳过记账/日志策略，WatchDog 观测点预留）
-- **体验**：日志页滑动卡顿修复（根因：a11y 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实证单帧 47 次全量重布局/977 item 重组、最坏帧 335ms；`semantics(mergeDescendants=true)` 后 4 次/142 item、49ms；日志页 MCP 操作 360ms 惩罚同时消除）；a11y 截图 380ms 节流（不再 fallback shizuku）；自动基准只测只读操作（消除状态栏/音量副作用）；wait_for_element 单一 deadline + 轮询预算兜底 + 事件流活性判定（消除最坏 2×timeout）；Device Tab 通道状态 2s 主动刷新；日志架构重构（latest.log 追加落盘 + :log 进程 HTTP 端点 /logs?tail=N、/logs/stream SSE + 日志页行数选择/自动刷新）
+- **体验**：a11y 截图 380ms 节流（不再 fallback shizuku）；自动基准只测只读操作（消除状态栏/音量副作用）；wait_for_element 单一 deadline + 轮询预算兜底 + 事件流活性判定（消除最坏 2×timeout）；Device Tab 通道状态 2s 主动刷新；日志架构重构（latest.log 追加落盘 + `:log` 进程 HTTP 端点 /logs?tail=N、/logs/stream SSE + 日志页行数选择/自动刷新）
+- **性能**：修复日志页滑动卡顿时，调查发现 a11y 语义树逐节点查询与滚动形成"失效→重布局"反馈循环，perfetto 实证单帧 47 次全量重布局/977 item 重组、最坏帧 335ms；`semantics(mergeDescendants=true)` 后 4 次/142 item、49ms；当前已落地事件分级 + 防抖 + 后台建树 + snapshot 树龄兜底，日志页 MCP 操作 360ms 惩罚同时消除
 - **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
 - **安全**：局域网 TLS（打包 Conscrypt + 自签 PKCS12，默认开、可关退回明文）＋ Server Tab 证书指纹展示 + 二维码 token 传参（`?token=` 仅 TLS 放行）+ `scripts/mcp.py` 支持 https/指纹 pinning/URL token
 - **体验**：MD3 逐屏重构（动态取色+固定回退、CenterAlignedTopAppBar、卡片层级、引导页 Self-Select 规范）+ 图标瘦身（弃 material-icons-extended，APK 84→54MB）+ a11y 建树链路重构（EventGate 分级/防抖/后台建树/自包过滤/预取——根治滚动自卡，最坏帧 335ms→32ms）+ mcp.py RAW 输出模式
 
 ### 剩余目标（v1.1 候选）
 
-- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）
-- **a11y 全 pull 模型（后续方向）**：事件只 bump 版本、树仅在快照请求时建（带 TTL 缓存）、WaitForElement 事件阶段改 tick 驱动内部 pull——消除"无人消费的建树"。当前已落地前置（事件分级 + 防抖 + 后台建树 + snapshot 树龄兜底），全 pull 是架构级下一步，不急于实施
+- **短期改进**：“Server” Tab 中二维码消失；“关于” Tab 加入 App Icon
+- **MCP 技能扩展**：参考同类项目，完善 MCP server 功能，提供更多 MCP Skills [参考]<https://raw.githubusercontent.com/danielealbano/android-remote-control-mcp/refs/heads/main/docs/MCP_TOOLS.md>
+- **可观测性**：Server Tab 补 SDK 会话数/连接数（会话无 TTL 但无可见性），可顺手加会话上限配置；WatchDog 落地（读 UiTicker metrics 判失速/拉起）——。，全 pull 是架构级下一步，不急于实施
 - **功能**：网络请求监控（需 root/VpnService）、get_device_state 补 battery/network/orientation、快照 focusedOnly/depthLimit
-- **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）
 - **长线验证**：24h 空闲漂移复测一次，确认 binder 计数与 PSS 零增长后关闭内存案（截图位图/日志重组/a11y 树重建均为瞬时垃圾，实测 GC 可回收）
+- **a11y 全 pull 模型（后续方向）**：消除"无人消费的建树"——事件只 bump 版本、树仅在快照请求时建（带 TTL 缓存）、WaitForElement 事件阶段改 tick 驱动内部 pull
+- **系统固有（无修复计划，仅记录）**：shizuku uiautomator 会短暂顶掉 a11y 服务；`uiautomator dump` 同样顶掉（调试工具自带）

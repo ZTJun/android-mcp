@@ -1937,7 +1937,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
         Text("Android MCP", style = MaterialTheme.typography.headlineSmall)
         Text("版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         Text("实时双通道（Accessibility + Shizuku）手机 MCP server。", style = MaterialTheme.typography.bodyMedium)
-        Text("MIT License", style = MaterialTheme.typography.bodySmall)
+        Text("Apache License 2.0", style = MaterialTheme.typography.bodySmall)
     }
 }
 ```

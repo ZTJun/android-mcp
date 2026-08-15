@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +38,7 @@ import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.ui.components.StatusBadge
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,7 +58,17 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     // 与 McpHttpServer 一致：调试模式用 debugBind，否则用 bindHost；局域网（::）+ 开关 = TLS
     val effectiveHost = if (debugMode) debugBind else host
     val lanTls = effectiveHost == SettingsRepository.BIND_DUAL_STACK && lanTlsEnabled
-    val lanIp = remember { LanIp.current() }
+    // 局域网 IP：网络可能晚就绪，有限重试避免一次性 remember 拿到 null 后永久失效
+    val lanIp by produceState<String?>(initialValue = null) {
+        var attempt = 0
+        while (value == null && attempt < 10) {
+            value = withContext(Dispatchers.IO) { LanIp.current() }
+            if (value == null) {
+                attempt++
+                delay(1_000)
+            }
+        }
+    }
     // 首次调用可能触发 AndroidKeyStore 证书生成，放 IO 线程避免主线程卡顿
     val fingerprint by produceState<String?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { app.tlsCert.fingerprint() }
@@ -179,8 +189,10 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        // 局域网接入（扫码）：FilledCard + 明文警告（error）
-        if (effectiveHost != SettingsRepository.BIND_LOCALHOST && token.isNotBlank()) {
+        // 局域网接入（扫码）：FilledCard + 明文警告（error）。token 非空恒显——
+        // 本机绑定也展示二维码（127.0.0.1 内容），避免卡片整体消失让人误以为功能丢失
+        if (token.isNotBlank()) {
+            val qrIp = if (effectiveHost == SettingsRepository.BIND_LOCALHOST) "127.0.0.1" else lanIp
             FilledCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(16.dp),
@@ -199,7 +211,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     }
                     val qrContent = ServerEndpoint.qrContent(
                         tlsEnabled = lanTls,
-                        ip = lanIp,
+                        ip = qrIp,
                         httpPort = port,
                         tlsPort = tlsPort,
                         token = token,
@@ -210,6 +222,13 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     } else {
                         Text(
                             "未获取到局域网 IP，无法生成二维码",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (effectiveHost == SettingsRepository.BIND_LOCALHOST) {
+                        Text(
+                            "当前仅绑定本机（127.0.0.1），其他设备无法访问该地址；切换到局域网绑定后即可扫码接入",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
