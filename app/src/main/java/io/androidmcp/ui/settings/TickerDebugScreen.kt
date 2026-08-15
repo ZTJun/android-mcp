@@ -1,4 +1,4 @@
-package io.androidmcp.ui.features
+package io.androidmcp.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement

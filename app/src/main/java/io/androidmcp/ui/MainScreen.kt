@@ -29,9 +29,9 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.service.McpServerLauncher
-import io.androidmcp.ui.about.AboutScreen
 import io.androidmcp.ui.device.DeviceScreen
-import io.androidmcp.ui.features.FeaturesScreen
+import io.androidmcp.ui.matrix.MatrixScreen
+import io.androidmcp.ui.settings.SettingsScreen
 import io.androidmcp.ui.icon.McpIcons
 import io.androidmcp.ui.logs.LogsScreen
 import io.androidmcp.ui.server.ServerScreen
@@ -45,9 +45,9 @@ private class Tab(
 private val tabs = listOf(
     Tab("MCP") { McpIcons.ServerTab },
     Tab("设备") { McpIcons.DeviceTab },
-    Tab("设置") { McpIcons.SettingsTab },
+    Tab("功能") { McpIcons.FeaturesTab },
     Tab("日志") { McpIcons.LogsTab },
-    Tab("关于") { McpIcons.InfoTab },
+    Tab("设置") { McpIcons.SettingsTab },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +63,8 @@ fun MainScreen(app: AppContainer) {
     var logRefreshTick by remember { mutableIntStateOf(0) }
 
     // 设置页子页状态提升到 MainScreen：设置 Tab 显示子页时隐藏顶层 AppBar（避免双 AppBar）
-    var featuresShowTickerDebug by rememberSaveable { mutableStateOf(false) }
+    var settingsShowTickerDebug by rememberSaveable { mutableStateOf(false) }
+    var settingsShowAbout by rememberSaveable { mutableStateOf(false) }
 
     // force-stop/OEM 划掉杀后重开 App：期望状态为开且 server 未运行 → 自动拉起
     LaunchedEffect(Unit) {
@@ -73,7 +74,7 @@ fun MainScreen(app: AppContainer) {
     }
 
     // 全部 Tab 统一 AppBar；设置页子页自带 TopAppBar 时隐藏顶层（避免双 AppBar）
-    val showTopBar = !(selected == 2 && featuresShowTickerDebug)
+    val showTopBar = !(selected == 4 && (settingsShowTickerDebug || settingsShowAbout))
 
     Scaffold(
         topBar = {
@@ -91,8 +92,8 @@ fun MainScreen(app: AppContainer) {
                                 Icon(McpIcons.Refresh, contentDescription = "刷新")
                             }
                         }
-                        if (selected != 2) {
-                            IconButton(onClick = { selected = 2 }) {
+                        if (selected != 4) {
+                            IconButton(onClick = { selected = 4 }) {
                                 Icon(McpIcons.SettingsTab, contentDescription = "设置")
                             }
                         }
@@ -125,10 +126,10 @@ fun MainScreen(app: AppContainer) {
                 },
                 label = "tab-switch",
             ) { tab ->
-                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, featuresShowTickerDebug, { featuresShowTickerDebug = it })
+                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 })
             }
         } else {
-            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, featuresShowTickerDebug, { featuresShowTickerDebug = it })
+            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 })
         }
     }
 }
@@ -145,14 +146,17 @@ private fun TabContent(
     logAutoRefresh: Boolean,
     onLogAutoRefreshChange: (Boolean) -> Unit,
     logRefreshTick: Int,
-    featuresShowTickerDebug: Boolean,
-    onFeaturesShowTickerDebugChange: (Boolean) -> Unit,
+    settingsShowTickerDebug: Boolean,
+    onSettingsShowTickerDebugChange: (Boolean) -> Unit,
+    settingsShowAbout: Boolean,
+    onSettingsShowAboutChange: (Boolean) -> Unit,
+    onNavigateToDevice: () -> Unit,
 ) {
     when (selected) {
         0 -> ServerScreen(app, modifier)
         1 -> DeviceScreen(app, modifier)
-        2 -> FeaturesScreen(app, modifier, featuresShowTickerDebug, onFeaturesShowTickerDebugChange)
+        2 -> MatrixScreen(app, modifier, onNavigateToDevice)
         3 -> LogsScreen(app, modifier, logLineChoice, onLogLineChoiceChange, logCustomInput, onLogCustomInputChange, logAutoRefresh, onLogAutoRefreshChange, logRefreshTick)
-        else -> AboutScreen(modifier)
+        else -> SettingsScreen(app, modifier, settingsShowTickerDebug, onSettingsShowTickerDebugChange, settingsShowAbout, onSettingsShowAboutChange)
     }
 }

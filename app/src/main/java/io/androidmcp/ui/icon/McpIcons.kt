@@ -22,6 +22,7 @@ object McpIcons {
     val ChevronRight: Painter @Composable get() = painterResource(R.drawable.ic_chevron_right)
     val ExpandLess: Painter @Composable get() = painterResource(R.drawable.ic_expand_less)
     val ExpandMore: Painter @Composable get() = painterResource(R.drawable.ic_expand_more)
+    val FeaturesTab: Painter @Composable get() = painterResource(R.drawable.ic_apps)
     val ServerTab: Painter @Composable get() = painterResource(R.drawable.ic_storage)
     val DeviceTab: Painter @Composable get() = painterResource(R.drawable.ic_smartphone)
     val LogsTab: Painter @Composable get() = painterResource(R.drawable.ic_terminal)

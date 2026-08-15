@@ -208,7 +208,13 @@ fun LogsScreen(
                 HorizontalDivider()
                 ListItem(
                     headlineContent = { Text("自动刷新") },
-                    supportingContent = { Text("开启后：日志列表自动更新") },
+                    supportingContent = {
+                        if (autoRefresh) {
+                            Text("日志列表自动更新")
+                        } else {
+                            Text("日志列表手动刷新")
+                        }
+                    },
                     trailingContent = {
                         Switch(
                             checked = autoRefresh,

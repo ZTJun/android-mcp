@@ -1,4 +1,4 @@
-package io.androidmcp.ui.features
+package io.androidmcp.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,25 +42,31 @@ import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.ui.about.AboutScreen
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-fun FeaturesScreen(
+fun SettingsScreen(
     app: AppContainer,
     modifier: Modifier = Modifier,
     showTickerDebug: Boolean = false,
     onShowTickerDebugChange: (Boolean) -> Unit = {},
+    showAbout: Boolean = false,
+    onShowAboutChange: (Boolean) -> Unit = {},
 ) {
-    // 功能 Tab 内状态切换子页（MainScreen 顶层 Tab 结构不动，子页切换更简单且状态自包含）
+    // 设置 Tab 内状态切换子页（MainScreen 顶层 Tab 结构不动，子页切换更简单且状态自包含）
     if (showTickerDebug) {
         TickerDebugScreen(app = app, onBack = { onShowTickerDebugChange(false) }, modifier = modifier)
         return
     }
+    if (showAbout) {
+        AboutScreen(onBack = { onShowAboutChange(false) }, modifier = modifier)
+        return
+    }
 
     val scope = rememberCoroutineScope()
-    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     LazyColumn(
         modifier = modifier
@@ -89,56 +95,30 @@ fun FeaturesScreen(
             )
         }
 
-        // ---- 功能矩阵 ----
-        item { SectionTitle("功能矩阵") }
+        // ---- 关于 ----
+        item { SectionTitle("关于") }
         item {
-            Text(
-                "勾选启用的通道实现；均不勾选则该功能不暴露为 MCP 工具。",
-                style = MaterialTheme.typography.bodySmall,
+            ListItem(
+                headlineContent = { Text("关于本应用") },
+                supportingContent = { Text("版本信息、开源许可证") },
+                leadingContent = {
+                    Icon(
+                        McpIcons.InfoTab,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        McpIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onShowAboutChange(true) },
             )
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("功能", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Text("a11y", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
-                Text("shizuku", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        items(Operation.entries) { op ->
-            val enabled = matrix[op] ?: emptySet()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    operationLabels[op] ?: op.name,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Checkbox(
-                    checked = Channel.ACCESSIBILITY in enabled,
-                    onCheckedChange = { checked ->
-                        scope.launch {
-                            app.settings.setEnabled(op, Channel.ACCESSIBILITY, checked)
-                            AppLogger.log("INFO", "Features", "${op.name} a11y=$checked")
-                        }
-                    },
-                    modifier = Modifier.width(72.dp),
-                )
-                Checkbox(
-                    checked = Channel.SHIZUKU in enabled,
-                    onCheckedChange = { checked ->
-                        scope.launch {
-                            app.settings.setEnabled(op, Channel.SHIZUKU, checked)
-                            AppLogger.log("INFO", "Features", "${op.name} shizuku=$checked")
-                        }
-                    },
-                    modifier = Modifier.width(72.dp),
-                )
-            }
         }
     }
 }
@@ -157,14 +137,20 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
     val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
     ListItem(
         headlineContent = { Text("动态取色") },
-        supportingContent = { Text("跟随壁纸（Android 12+）；关闭后使用基线配色") },
+        supportingContent = {
+            if (useDynamicColor) {
+                Text("跟随壁纸取色（Android 12+）")
+            } else {
+                Text("使用基线配色方案")
+            }
+        },
         trailingContent = {
             Switch(
                 checked = useDynamicColor,
                 onCheckedChange = { want ->
                     scope.launch {
                         app.settings.setUseDynamicColor(want)
-                        AppLogger.log("INFO", "Features", "dynamic color=$want")
+                        AppLogger.log("INFO", "Settings", "dynamic color=$want")
                     }
                 },
             )
@@ -173,14 +159,20 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
     val uiAnimations by app.settings.uiAnimations.collectAsStateWithLifecycle(initialValue = false)
     ListItem(
         headlineContent = { Text("界面过渡动画") },
-        supportingContent = { Text("开启后：切换页面时显示淡入淡出动画") },
+        supportingContent = {
+            if (uiAnimations) {
+                Text("页面切换显示淡入淡出动画")
+            } else {
+                Text("页面切换无过渡动画")
+            }
+        },
         trailingContent = {
             Switch(
                 checked = uiAnimations,
                 onCheckedChange = { want ->
                     scope.launch {
                         app.settings.setUiAnimations(want)
-                        AppLogger.log("INFO", "Features", "ui animations=$want")
+                        AppLogger.log("INFO", "Settings", "ui animations=$want")
                     }
                 },
             )
@@ -201,14 +193,20 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
     Column {
         ListItem(
             headlineContent = { Text("调试模式") },
-            supportingContent = { Text("开启后：免令牌验证与监听地址选项生效；配置变更会重启 MCP/日志服务（会话丢失）") },
+            supportingContent = {
+                if (debugMode) {
+                    Text("免令牌验证与监听地址选项生效；配置变更会重启 MCP/日志服务（会话丢失）")
+                } else {
+                    Text("免令牌验证与监听地址选项不可用")
+                }
+            },
             trailingContent = {
                 Switch(
                     checked = debugMode,
                     onCheckedChange = { want ->
                         scope.launch {
                             app.settings.setDebugMode(want)
-                            AppLogger.log("INFO", "Features", "debug mode=$want")
+                            AppLogger.log("INFO", "Settings", "debug mode=$want")
                         }
                     },
                 )
@@ -332,7 +330,7 @@ private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerD
                     onCheckedChange = {
                         scope.launch {
                             app.settings.setLanTlsEnabled(it)
-                            AppLogger.log("INFO", "Features", "lan tls=$it")
+                            AppLogger.log("INFO", "Settings", "lan tls=$it")
                         }
                     },
                 )
