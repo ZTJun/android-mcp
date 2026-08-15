@@ -4,9 +4,14 @@
 用途：把 Android MCP server 当作普通 MCP 客户端来驱动（开发/调试/演示）。
 
 环境变量（均可选）：
-  MCP_URL    服务地址，默认 http://127.0.0.1:18081/mcp
-  MCP_TOKEN  Bearer token（必填：App Server Tab 显示值；或写入 ~/.config/android-mcp/token）
-  MCP_SESSION 会话文件路径，默认 $TMPDIR/mcp-session
+  MCP_URL      服务地址，默认 http://127.0.0.1:18081/mcp；可为 https://，
+               也可在 URL 内嵌 token：https://<ip>:<port>/mcp?token=X
+  MCP_TOKEN    Bearer token（优先；未设置时可取 URL 内嵌 token，或写入
+               ~/.config/android-mcp/token；App Server Tab 显示）
+  MCP_FP       自签 HTTPS 证书的 SHA-256 指纹（冒号分隔，大小写与空格不敏感，
+               App Server Tab 显示；https 时需提供，或设 MCP_INSECURE=1）
+  MCP_INSECURE 设为 1 跳过证书校验（仅调试，不推荐）
+  MCP_SESSION  会话文件路径，默认 $TMPDIR/mcp-session
 
 会话语义：
   - initialize → 从响应头 Mcp-Session-Id 保存会话
@@ -21,26 +26,96 @@
   python3 scripts/mcp.py press home      # 快捷：press_key key
   python3 scripts/mcp.py swipe 300 2000 300 500 300
   python3 scripts/mcp.py call take_snapshot '{}'
+
+HTTPS（自签证书）用法示例：
+  MCP_URL=https://<ip>:<port>/mcp MCP_FP=AA:BB:CC:... python3 scripts/mcp.py
+  MCP_URL=https://<ip>:<port>/mcp MCP_INSECURE=1 python3 scripts/mcp.py
+  MCP_URL=https://<ip>:<port>/mcp?token=X python3 scripts/mcp.py
+  其中 MCP_FP 来自 App Server Tab 显示的证书 SHA-256 指纹。脚本先用探针
+  TLS 连接取对端证书 DER 重算 SHA-256 比对，一致才放行（此后 curl 加 -k，
+  因指纹已人工核验）；不一致则非零退出并打印实际/期望指纹。
+  MCP_INSECURE=1 完全跳过校验（会打印警告），两者都不给则非零退出。
 """
+import hashlib
 import json
 import os
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import parse_qs, urlparse
 
-def _load_token():
+
+def _token_from_url(url):
+    """从 URL 查询参数取内嵌 token（parse_qs 已做 URL 解码），无则返回空串。"""
+    toks = parse_qs(urlparse(url).query).get("token") or []
+    return toks[0].strip() if toks else ""
+
+
+def _load_token(url):
     tok = os.environ.get("MCP_TOKEN")
+    if tok:
+        return tok
+    tok = _token_from_url(url)
     if tok:
         return tok
     p = os.path.join(os.path.expanduser("~"), ".config", "android-mcp", "token")
     if os.path.exists(p):
         return open(p).read().strip()
-    sys.exit("缺少 token：设置 MCP_TOKEN 环境变量，或写入 ~/.config/android-mcp/token（App Server Tab 显示）")
+    sys.exit("缺少 token：设置 MCP_TOKEN 环境变量，或在 MCP_URL 内嵌 ?token=，或写入 ~/.config/android-mcp/token（App Server Tab 显示）")
+
+
+def _fingerprint(der):
+    """证书 DER → 冒号大写 SHA-256 指纹。"""
+    return ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
+
+
+def _fp_equal(a, b):
+    """指纹比较：忽略大小写、空格与冒号分隔差异。"""
+    norm = lambda s: s.upper().replace(" ", "").replace(":", "")
+    return norm(a) == norm(b)
+
+
+def _probe_fingerprint(url):
+    """探针 TLS 连接取对端证书 DER（不校验证书链，仅供指纹比对）。"""
+    parsed = urlparse(url)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((parsed.hostname, parsed.port or 443), timeout=10) as sock:
+        with ctx.wrap_socket(sock, server_hostname=parsed.hostname) as ssock:
+            return ssock.getpeercert(binary_form=True)
+
+
+def _https_curl_args(url):
+    """HTTPS 信任策略 → curl 额外参数；http URL 忽略 MCP_FP/MCP_INSECURE。"""
+    if not url.startswith("https://"):
+        return []
+    expected = os.environ.get("MCP_FP", "").strip()
+    if expected:
+        try:
+            actual = _fingerprint(_probe_fingerprint(url))
+        except Exception as e:
+            sys.exit(f"证书指纹探针连接失败：{e}")
+        if not _fp_equal(actual, expected):
+            sys.exit(
+                f"证书指纹不匹配：\n"
+                f"  实际指纹: {actual}\n"
+                f"  期望指纹: {expected}\n"
+                f"  （请核对 App Server Tab 显示的证书指纹）"
+            )
+        return ["-k"]
+    if os.environ.get("MCP_INSECURE") == "1":
+        sys.stderr.write("警告：未校验证书指纹\n")
+        return ["-k"]
+    sys.exit("请设置 MCP_FP（App Server Tab 显示的证书指纹）或 MCP_INSECURE=1")
 
 
 BASE = os.environ.get("MCP_URL", "http://127.0.0.1:18081/mcp")
-TOKEN = _load_token()
+CURL_EXTRA = _https_curl_args(BASE)
+TOKEN = _load_token(BASE)
 TMP = tempfile.gettempdir()
 SESS = os.environ.get("MCP_SESSION", os.path.join(TMP, "mcp-session"))
 HDRS = os.path.join(TMP, "mcp-hdrs")
@@ -51,7 +126,7 @@ def _post(payload):
     if os.path.exists(SESS):
         sess = open(SESS).read().strip()
     cmd = [
-        "curl", "-s", "-m", "60", "-D", HDRS, "-X", "POST", BASE,
+        "curl", "-s", "-m", "60", "-D", HDRS, "-X", "POST", BASE, *CURL_EXTRA,
         "-H", "Content-Type: application/json",
         "-H", "Accept: application/json, text/event-stream",
         "-H", f"Authorization: Bearer {TOKEN}",
@@ -88,7 +163,8 @@ def rpc(method, params=None, note=None, quiet=False, _retried=False):
         return text
     if r is None:
         return None  # 通知类无响应体
-    err = str(r.get("error", {}).get("message", ""))
+    err = r.get("error", {})
+    err = err.get("message", "") if isinstance(err, dict) else str(err or "")
     if not _retried and ("Session not found" in err or "No valid session ID" in err):
         init_session(_retried=True)
         return rpc(method, params, note, quiet, _retried=True)
