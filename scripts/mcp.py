@@ -12,6 +12,9 @@
                App Server Tab 显示；https 时需提供，或设 MCP_INSECURE=1）
   MCP_INSECURE 设为 1 跳过证书校验（仅调试，不推荐）
   MCP_SESSION  会话文件路径，默认 $TMPDIR/mcp-session
+  MCP_RAW      设为 1 原始输出模式：rpc 成功时仅打印完整 text（不截断、不带
+               "[method] OK:" 前缀，note 不显示），供管道/脚本直接消费 JSON；
+               错误信息改走 stderr（完整不截断）。默认仍截断 1500 保持人读友好
 
 会话语义：
   - initialize → 从响应头 Mcp-Session-Id 保存会话
@@ -26,6 +29,7 @@
   python3 scripts/mcp.py press home      # 快捷：press_key key
   python3 scripts/mcp.py swipe 300 2000 300 500 300
   python3 scripts/mcp.py call take_snapshot '{}'
+  MCP_RAW=1 python3 scripts/mcp.py snap | jq   # 原始模式：完整 JSON，可管道消费
 
 HTTPS（自签证书）用法示例：
   MCP_URL=https://<ip>:<port>/mcp MCP_FP=AA:BB:CC:... python3 scripts/mcp.py
@@ -116,6 +120,7 @@ def _https_curl_args(url):
 BASE = os.environ.get("MCP_URL", "http://127.0.0.1:18081/mcp")
 CURL_EXTRA = _https_curl_args(BASE)
 TOKEN = _load_token(BASE)
+RAW = os.environ.get("MCP_RAW") == "1"
 TMP = tempfile.gettempdir()
 SESS = os.environ.get("MCP_SESSION", os.path.join(TMP, "mcp-session"))
 HDRS = os.path.join(TMP, "mcp-hdrs")
@@ -138,13 +143,22 @@ def _post(payload):
     for line in open(HDRS):
         if line.lower().startswith("mcp-session-id:"):
             open(SESS, "w").write(line.split(":", 1)[1].strip())
+    # SSE 事件流：收集首个事件的全部 data: 行并以换行拼接（SSE 规范允许多行
+    # data，多行时只取首行会截断 JSON）；事件以空行分隔
     data = None
+    buf = []
     for line in out.splitlines():
         if line.startswith("data:"):
-            data = line[5:].strip()
+            p = line[5:]
+            if p.startswith(" "):
+                p = p[1:]
+            buf.append(p)
+        elif buf and not line.strip():
             break
-    if data is None and out.strip():
-        data = out.strip()
+    if buf:
+        data = "\n".join(buf).strip()
+    if not data and out.strip():
+        data = out.strip()  # 非 SSE 的纯 JSON 响应
     return json.loads(data) if data else None
 
 
@@ -156,10 +170,23 @@ def rpc(method, params=None, note=None, quiet=False, _retried=False):
         payload["params"] = params or {}
     r = _post(payload)
     if r and "result" in r:
-        c = r["result"].get("content", [])
-        text = "\n".join(x.get("text", "") for x in c if x.get("type") == "text")
+        res = r["result"]
+        c = res.get("content", []) if isinstance(res, dict) else []
+        texts = [x.get("text", "") for x in c if x.get("type") == "text"]
+        is_err = isinstance(res, dict) and bool(res.get("isError"))
+        text = "\n".join(texts)
+        if not texts:
+            text = json.dumps(res, ensure_ascii=False)  # 无 content 的结果（如 tools/list）
         if not quiet:
-            print(f"[{method}]{' ' + note if note else ''} OK: {text[:1500]}")
+            if is_err:
+                if RAW:
+                    sys.stderr.write(f"[{method}] ERR: {text}\n")  # 错误不污染 raw stdout
+                else:
+                    print(f"[{method}] ERR: {text[:500]}")
+            elif RAW:
+                print(text)  # 完整不截断、无前缀，供机器消费
+            else:
+                print(f"[{method}]{' ' + note if note else ''} OK: {text[:1500]}")
         return text
     if r is None:
         return None  # 通知类无响应体
@@ -168,7 +195,10 @@ def rpc(method, params=None, note=None, quiet=False, _retried=False):
     if not _retried and ("Session not found" in err or "No valid session ID" in err):
         init_session(_retried=True)
         return rpc(method, params, note, quiet, _retried=True)
-    print(f"[{method}] ERR: {json.dumps(r, ensure_ascii=False)[:500]}")
+    if RAW:
+        sys.stderr.write(f"[{method}] ERR: {json.dumps(r, ensure_ascii=False)}\n")
+    else:
+        print(f"[{method}] ERR: {json.dumps(r, ensure_ascii=False)[:500]}")
     return None
 
 
@@ -197,7 +227,10 @@ def init_session(_retried=False):
         os.remove(SESS)  # 必须先清除旧会话，否则 initialize 会带过期 header
     rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "android-mcp-cli", "version": "1.0"}}, quiet=True, _retried=_retried)
     rpc("notifications/initialized", quiet=True, _retried=_retried)
-    print("session ready")
+    if RAW:
+        sys.stderr.write("session ready\n")  # 原始模式 stdout 只留给工具输出
+    else:
+        print("session ready")
 
 
 if __name__ == "__main__":
