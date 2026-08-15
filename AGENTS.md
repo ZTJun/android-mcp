@@ -52,7 +52,8 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | gradle wrapper | 8.10.2 | 与 AGP 8.7.3 配套 |
 | conscrypt-android | 2.5.3 | Android TLS server 唯一被开源社区验证的引擎（KTOR-5065 ALPN 修复 + Netty 识别 org.conscrypt 走 ConscryptAlpnSslEngine 直缓冲路径）。必须 `insertProviderAt(..., 1)` 幂等注入 |
 | bcpkix-jdk18on（传递 bcprov/bcutil） | 1.78.1 | 仅用于构造自签证书（软件密钥）；**勿全局注册 BouncyCastleProvider**（与 Android 内置 BC 冲突），签名走 JCA 默认 provider |
-| 其他 | — | Compose BOM 2024.12.01、Ktor 3.5.2（MCP 走 Netty，日志服务仍 CIO）、AGP 8.7.3 |
+| compose BOM + material3 | 2025.08.01 + 1.4.0 | M3 Expressive（1.5.0）前最后 stable（1.5.0 为 Expressive 系列仍 alpha，不跟随，记为未来候选）；FilledCard/InlineAlert 官方组件 1.4.0 仍无（1.5.0 才有）→ 保留自封装（容器色 surfaceContainerHighest）+ Surface(errorContainer) 内联提示条 |
+| 其他 | — | Ktor 3.5.2（MCP 走 Netty，日志服务仍 CIO）、AGP 8.7.3 |
 
 ## 代码注意事项（技术约定，写代码前必读）
 
@@ -106,6 +107,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - **功能**：调试模式（免 token 端点选择 + 监听地址选择，默认关闭且仅本机绑定）；节拍器调试子页（间隔/日志策略/metrics）
 - **安全**：局域网 TLS（打包 Conscrypt + 自签 PKCS12，默认开、可关退回明文）＋ Server Tab 证书指纹展示 + 二维码 token 传参（`?token=` 仅 TLS 放行）+ `scripts/mcp.py` 支持 https/指纹 pinning/URL token
 - **体验**：MD3 逐屏重构（动态取色+固定回退、CenterAlignedTopAppBar、卡片层级、引导页 Self-Select 规范）+ 图标瘦身（弃 material-icons-extended，APK 84→54MB）+ a11y 建树链路重构（EventGate 分级/防抖/后台建树/自包过滤/预取——根治滚动自卡，最坏帧 335ms→32ms）+ mcp.py RAW 输出模式
+- **UI**：MD3 全量审计对齐（版本锚定 material3 1.4.0、逐页模板修补、图标统一全 outlined、日志页重设计、系统导航栏染色）
 
 ### 剩余目标（v1.1 候选）
 
