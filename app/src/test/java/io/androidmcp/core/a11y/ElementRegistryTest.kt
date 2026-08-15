@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ElementRegistryTest {
@@ -61,5 +62,35 @@ class ElementRegistryTest {
         )
         assertEquals(1L, registry.version.value)
         assertEquals("com.x", registry.latest.value.packageName)
+    }
+
+    @Test
+    fun `touch refreshes liveness without republishing tree`() {
+        val registry = ElementRegistry()
+        registry.publish(
+            Snapshot(
+                packageName = "com.x",
+                screen = ScreenInfo(1080, 2400, 3f),
+                timestamp = 1L,
+                root = tree(),
+            ),
+        )
+        val livenessBefore = registry.lastPublishAt
+        val versionBefore = registry.version.value
+        val treeBefore = registry.latest.value
+        registry.touch()
+        assertTrue(registry.lastPublishAt >= livenessBefore)
+        assertEquals(versionBefore, registry.version.value)
+        assertEquals(treeBefore, registry.latest.value)
+    }
+
+    @Test
+    fun `touch on empty registry keeps latest snapshot untouched`() {
+        val registry = ElementRegistry()
+        val latestBefore = registry.latest.value
+        assertEquals(0L, registry.lastPublishAt)
+        registry.touch()
+        assertEquals(latestBefore, registry.latest.value)
+        assertEquals(0L, registry.version.value)
     }
 }

@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -15,17 +16,31 @@ import io.androidmcp.R
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.model.Bounds
 import io.androidmcp.core.model.ScreenInfo
+import io.androidmcp.core.model.Snapshot
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class McpAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val CHANNEL_ID = "a11y_status"
         private const val NOTIF_ID = 1002
+        /** 防抖静默窗口（ms）：窗口类事件落定后才允许一次建树 */
+        private const val SETTLE_MS = 200L
         val current = MutableStateFlow<McpAccessibilityService?>(null)
     }
 
     private var wasConnected = false
+
+    private val debouncer = BuildDebouncer(SETTLE_MS)
+
+    /**
+     * 建树专用单线程调度执行器（先例：AccessibilityController.screenshotExecutor）。
+     * 树构建（rootInActiveWindow + 递归 + 稳定 ID 哈希）每次 20-38ms，全部后台执行；
+     * 主线程回调只做 O(1) 记账与调度，消除滚动高频事件的自卡。
+     */
+    private val buildExecutor = Executors.newSingleThreadScheduledExecutor()
 
     override fun onCreate() {
         super.onCreate()
@@ -45,58 +60,70 @@ class McpAccessibilityService : AccessibilityService() {
         (application as AndroidMcpApp).container.a11yController.markConnected(true)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
         AppLogger.log("INFO", "A11y", "accessibility service connected")
-        publishTree()
+        buildExecutor.execute { publishTree() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        android.os.Trace.beginSection("A11y:onAccessibilityEvent")
-        try {
-            if (event == null) return
-            when (event.eventType) {
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-                AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-                -> publishTree()
-            }
-        } finally {
-            android.os.Trace.endSection()
+        if (event == null) return
+        // 官方 javadoc：回调返回后事件对象即不可再用——立刻拷贝所需字段，回调内只做 O(1)
+        val eventType = event.eventType
+        val eventPackage = event.packageName?.toString()
+        val eventClass = event.className?.toString()
+        (application as AndroidMcpApp).container.registry.touch()
+        // 本 App 自身进程的事件（滚动/切 Tab 等自操作）不调度建树：只做活性记账，
+        // 彻底零建树（省 CPU）；快照新鲜度由 AccessibilityController.snapshot() 的
+        // 400ms 树龄兜底（DeviceScreen 2s ticker 会触发按需重建）保证。
+        if (EventGate.significant(eventType) && EventGate.shouldBuild(eventPackage, packageName)) {
+            AppLogger.log(
+                "INFO",
+                "A11y",
+                "significant event type=0x${eventType.toString(16)} pkg=$eventPackage cls=$eventClass",
+            )
+            debouncer.schedule(System.currentTimeMillis())
+            buildExecutor.schedule({
+                if (debouncer.isDue(System.currentTimeMillis())) {
+                    publishTree()
+                }
+            }, SETTLE_MS, TimeUnit.MILLISECONDS)
         }
+        // TYPE_WINDOW_CONTENT_CHANGED 等非窗口类事件不在此建树：滚动一屏会连续产生数十次，
+        // 每次建树 20-38ms 会在主线程累积成自卡（参考实现 danielealbano/android-remote-control-mcp
+        // 明确排除该事件："fires far too frequently to drive cache invalidation without thrashing"）。
+        // 树的更新由窗口切换防抖建树 + AccessibilityController.snapshot() 按需兜底保证。
     }
 
     private fun publishTree() {
         android.os.Trace.beginSection("A11y:publishTree")
         try {
-            publishTreeInner()
+            (application as AndroidMcpApp).container.registry.publish(buildSnapshot())
         } finally {
             android.os.Trace.endSection()
         }
     }
 
-    private fun publishTreeInner() {
-        val app = application as AndroidMcpApp
-        val registry = app.container.registry
-        val root = rootInActiveWindow ?: run {
-            registry.publish(
-                io.androidmcp.core.model.Snapshot(
-                    packageName = null,
-                    activity = null,
-                    screen = screenInfo(),
-                    timestamp = System.currentTimeMillis(),
-                    root = null,
-                ),
-            )
-            return
-        }
+    /**
+     * 现建一次快照（在调用线程执行，调用方保证非主线程——建树 20-38ms）。
+     * 根节点经 getRootInActiveWindow(FLAG_PREFETCH_DESCENDANTS_HYBRID) 获取（方案 D）：
+     * 一次 binder 往返带回根 + 前两层全部节点数据，递归下钻走 childAt() 的兄弟预取，
+     * 把建树的 IPC 往返从"每节点数次"压到"每父层级一次"（设备侧 View 树物化成本不变）。
+     * 节点在获取线程回收。不发布注册表，由调用方决定：防抖任务随即 publish，或快照兜底直接返回。
+     */
+    fun buildSnapshot(): Snapshot {
+        val root = getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) ?: return Snapshot(
+            packageName = null,
+            activity = null,
+            screen = screenInfo(),
+            timestamp = System.currentTimeMillis(),
+            root = null,
+        )
         val source = root.toSourceNode()
         val uiRoot = TreeBuilder.build(source, windowId = 0)
-        registry.publish(
-            io.androidmcp.core.model.Snapshot(
-                packageName = root.packageName?.toString(),
-                activity = activityName(),
-                screen = screenInfo(),
-                timestamp = System.currentTimeMillis(),
-                root = uiRoot,
-            ),
+        return Snapshot(
+            packageName = root.packageName?.toString(),
+            activity = activityName(),
+            screen = screenInfo(),
+            timestamp = System.currentTimeMillis(),
+            root = uiRoot,
         )
     }
 
@@ -121,6 +148,7 @@ class McpAccessibilityService : AccessibilityService() {
         val was = wasConnected
         wasConnected = false
         current.value = null
+        debouncer.reset()
         (application as AndroidMcpApp).container.a11yController.markConnected(false)
         AppLogger.log("WARN", "A11y", "accessibility service unbound")
         if (was && A11yGuidance.shouldGuide(
@@ -153,27 +181,48 @@ class McpAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         current.value = null
+        debouncer.reset()
         super.onDestroy()
     }
 
     private fun AccessibilityNodeInfo.toSourceNode(): SourceNode {
-        val rect = Rect()
-        getBoundsInScreen(rect)
-        val visible = isVisibleToUser
-        return SourceNode(
-            className = className?.toString() ?: "Unknown",
-            text = text?.toString(),
-            contentDesc = contentDescription?.toString(),
-            resourceId = viewIdResourceName,
-            clickable = isClickable,
-            focused = isFocused,
-            selected = isSelected,
-            enabled = isEnabled,
-            visible = visible,
-            bounds = Bounds(rect.left, rect.top, rect.right, rect.bottom),
-            children = (0 until childCount).mapNotNull { index ->
-                getChild(index)?.toSourceNode()
-            },
-        )
+        try {
+            val rect = Rect()
+            getBoundsInScreen(rect)
+            val visible = isVisibleToUser
+            return SourceNode(
+                className = className?.toString() ?: "Unknown",
+                text = text?.toString(),
+                contentDesc = contentDescription?.toString(),
+                resourceId = viewIdResourceName,
+                clickable = isClickable,
+                focused = isFocused,
+                selected = isSelected,
+                enabled = isEnabled,
+                visible = visible,
+                bounds = Bounds(rect.left, rect.top, rect.right, rect.bottom),
+                children = (0 until childCount).mapNotNull { index ->
+                    childAt(index)?.toSourceNode()
+                },
+            )
+        } finally {
+            // 节点在获取线程上回收（后台线程获取的节点须显式 recycle，避免系统节点池耗尽）
+            recycle()
+        }
     }
+
+    /**
+     * 预取策略（方案 D）：API 33+ 用 getChild(index, FLAG_PREFETCH_SIBLINGS)——
+     * 首次 getChild 一次 binder 往返带回该父节点全部子节点数据，后续兄弟命中本地预取池，
+     * 单父层级的 IPC 往返从"每节点一次"降为"每层级一次"；
+     * 33 以下（minSdk 31 仅 31/32）维持原 getChild(index) 路径。
+     * Kotlin 下带参 Java getter 不合成属性、保留原名（getChild(index, flags)），
+     * 与 getRootInActiveWindow(int) 同规则。
+     */
+    private fun AccessibilityNodeInfo.childAt(index: Int): AccessibilityNodeInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getChild(index, AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS)
+        } else {
+            getChild(index)
+        }
 }

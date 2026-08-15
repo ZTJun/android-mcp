@@ -42,8 +42,16 @@ class AccessibilityController(
         withContext(Dispatchers.Main.immediate) { block(requireService()) }
 
     override suspend fun snapshot(): Snapshot {
-        requireService()
-        return registry.latest.value
+        val service = requireService()
+        val latest = registry.latest.value
+        val now = System.currentTimeMillis()
+        // 按需兜底：树从未建过或已过 400ms 未更新（滚动期间窗口不变、无防抖建树，树会自然老化）
+        // → 在调用线程（MCP 工具协程，非主线程）现建一次并发布，保证快照新鲜度；
+        // WaitForElement 的轮询兜底走的也是本方法，二者联动保证正确性。
+        if (latest.timestamp > 0 && now - latest.timestamp <= SNAPSHOT_MAX_AGE_MS) return latest
+        val built = service.buildSnapshot()
+        registry.publish(built)
+        return built
     }
 
     override suspend fun tap(x: Int, y: Int): Unit = withService { service ->
@@ -186,6 +194,8 @@ class AccessibilityController(
 
     companion object {
         private const val SCREENSHOT_MIN_INTERVAL_MS = 380L
+        /** 快照兜底阈值：树年龄超过该值即按需重建（防抖建树只覆盖窗口切换，滚动期靠此兜底） */
+        private const val SNAPSHOT_MAX_AGE_MS = 400L
         private val screenshotExecutor = Executors.newSingleThreadExecutor()
     }
 }

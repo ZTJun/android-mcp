@@ -40,6 +40,15 @@ class ElementRegistry {
         lastPublishAt = System.currentTimeMillis()
     }
 
+    /**
+     * 活性记账：仅刷新 [lastPublishAt]，不换树、不 bump 版本（O(1)）。
+     * 供高频但无需重建树的事件（如 TYPE_WINDOW_CONTENT_CHANGED）标记事件流仍活跃，
+     * 避免 WaitForElement 的活性判定误判"流已停止"。
+     */
+    fun touch() {
+        lastPublishAt = System.currentTimeMillis()
+    }
+
     fun findNodeById(id: Long): UiNode? =
         _latest.value.root?.let { findIn(it, id) }
 
