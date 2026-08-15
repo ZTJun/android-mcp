@@ -48,7 +48,7 @@ private val tabs = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(app: AppContainer) {
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     // 日志页 UI 状态提升到 MainScreen：切 Tab/回退 Activity 不丢选择

@@ -1,6 +1,7 @@
 package io.androidmcp.ui.features
 
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +54,7 @@ private const val MAX_INTERVAL_MS = 60000
 fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val metrics by UiTicker.metrics.collectAsState(initial = emptyMap())
+    BackHandler(onBack = onBack)
 
     val logsIntervalMs by app.settings.tickerLogsIntervalMs.collectAsState(initial = SettingsRepository.DEFAULT_LOGS_INTERVAL_MS)
     val logsSuccess by app.settings.tickerLogsSuccessLog.collectAsState(initial = "off")
@@ -77,7 +80,11 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
         contentWindowInsets = WindowInsets(0.dp),
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {

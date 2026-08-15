@@ -53,8 +53,8 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = "off")
 
     var channelTick by remember { mutableIntStateOf(0) }
-    // 间隔/打印策略变化 → 重新注册，设备页可见期间即时生效
-    DisposableEffect(deviceIntervalMs, deviceSuccessCode, deviceSkipCode) {
+    // 间隔/打印策略/连接状态变化 → 重新注册，设备页可见期间即时生效
+    DisposableEffect(deviceIntervalMs, deviceSuccessCode, deviceSkipCode, a11yConnected) {
         val registration = UiTicker.register(
             "device-refresh",
             intervalTicks = (deviceIntervalMs.coerceIn(1, 60000) / 10L).coerceAtLeast(1L),
@@ -64,6 +64,9 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
             ),
         ) {
             app.shizuku.refreshState()
+            // 本 App 前台时 a11y 事件被包过滤（零建树），registry.latest 会停滞——
+            // 走 snapshot() 兜底：树龄 >400ms 时按需现建并 publish，"当前前台"卡片随 flow 自动刷新。
+            if (a11yConnected) app.a11yController.snapshot()
             channelTick++
         }
         onDispose { registration.close() }
