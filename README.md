@@ -1,22 +1,34 @@
+<div align="center">
+
+  <h1>Android MCP</h1>
+
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
+  <img src="https://img.shields.io/badge/platform-Android%2012+-blue" alt="Platform">
+
+</div>
+
+<br>
+
 # Android MCP
 
-跑在 Android 手机本地的 **MCP server** App：让 AI agent 实时操控你的手机——UI 快照、点击、滑动、中文输入、截图、应用管理，全部通过标准 MCP 协议对外提供，可作为任何 MCP 客户端的远程插件。
+又一款可以跑在 Android 手机本地的 **MCP Server** App：让 AI Agent 实时操控你的手机。
+UI 快照、点击、滑动、中文输入、截图、应用管理，全部通过标准 MCP 协议对外提供，可作为任何 MCP 客户端的远程插件。
 
 ```
 手机本地执行，无需电脑常驻
-实时优先：AccessibilityService 快照 30-40ms（Shizuku 通道需 ~2s）
-双通道互备：a11y 实时通道 + Shizuku shell 特权通道，失败自动 fallback
+实时优先：99% 情况下，UI 快照用时 ~30ms，Fallback 备用通道仅需 ~2s
+双通道互备：a11y + Shizuku shell 双通道，失败自动 fallback
 ```
 
 ## 特性
 
-- **实时优先**：UI 快照走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
+- **实时优先**：UI 快照优先走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
 - **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback；启动时自动基准选出每操作的最快通道（只压测只读操作，无副作用）
 - **本地执行**：MCP server 内嵌在 APK 里（Ktor Netty + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
 - **局域网 TLS**：局域网绑定下默认启用 HTTPS（设备自签证书 + SHA-256 指纹展示），token 不再明文暴露
-- **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，Claude/opencode/Cursor/自建 agent 平台均可接入
-- **健壮性**：server 期望状态持久化（进程被杀自动恢复）；token 变更热更新不中断会话；a11y 断连自动通知引导
-- **可观测日志**：latest.log 追加落盘；独立 `:log` 进程提供 HTTP 日志端点（`:8081/logs?tail=N` 与 `/logs/stream` SSE 实时流），与 MCP 协议完全分离
+- **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，任意符合规范的 Agent 平台均可接入
+- **健壮性**：server 期望状态持久化，预设进程被杀自动恢复；token 变更热更新不中断会话；a11y 断连自动通知引导
+- **可观测日志**：独立进程提供 HTTP 日志端点，可选择 `:8081/logs?tail=N` 与 `/logs/stream` SSE 实时流监控日志，与 MCP 协议完全分离
 - **调试模式**：可选免 token 端点（MCP/日志）与监听地址（仅本地/局域网/公共网络），默认关闭且仅本机绑定
 - **完整前端**：Material Design 3——首启引导、Server 控制台（含二维码）、设备状态、功能矩阵（checkbox 精确控制每个工具暴露哪些通道实现）、基准测试页、日志页（行数选择/自动刷新）、节拍器调试页
 - **动态工具**：功能矩阵勾选变化即时增减 MCP 工具（`tools/listChanged`）
@@ -84,8 +96,6 @@ MCP_INSECURE=1 MCP_URL=https://<ip>:8443/mcp python3 scripts/mcp.py
 
 token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>` URL 参数仅在 HTTPS 下可用。
 
-> 在功能 Tab 调试模式中可关闭「局域网 HTTPS（自签证书）」退回明文 HTTP——App 会红字警告 token 可被嗅探，仅建议在完全信任的网络内临时使用。
-
 ## MCP 工具
 
 | 工具 | 说明 |
@@ -103,7 +113,7 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 
 ## 客户端接入
 
-**opencode**（项目级 `opencode.jsonc`）：
+### OpenCode 样例
 
 ```jsonc
 {
@@ -117,6 +127,8 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 }
 ```
 
+### 通用接入
+
 **通用**（任何 MCP 客户端）：URL `http://<host>:8080/mcp`（本机）或 `https://<ip>:8443/mcp`（局域网，见上文 TLS 说明），HTTP header `Authorization: Bearer <token>`。
 
 **快速命令行**（开发调试用，见 `scripts/`）：
@@ -126,17 +138,6 @@ python3 scripts/mcp.py tools/list
 python3 scripts/mcp.py snap               # 紧凑快照视图（scripts/snap.py 更详细）
 python3 scripts/mcp.py tap 672 439
 python3 scripts/mcp.py press home
-```
-
-## Demo：AI 卸载应用（纯 MCP 驱动）
-
-实测仅用上述工具完成的完整流程（模拟器 Android 14，全程不碰 adb 设备控制）：
-
-```
-press_key home → tap 设置 → tap 应用 → tap 查看所有应用
-→ tap 搜索 + type_text "小红书"（中文）
-→ tap 搜索结果 → tap 卸载 → tap 确定
-→ list_installed_apps 验证 com.xingin.xhs 已消失
 ```
 
 ## 开发
