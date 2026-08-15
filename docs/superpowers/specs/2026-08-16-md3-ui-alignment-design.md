@@ -107,6 +107,9 @@ FilterChip（筛选语义，单选视图选项不合适且无说明）→ **Radi
 ### B 类（选定/跳过）
 
 - **做（可配置）**：页面切换过渡动画——**外观设置新增「界面过渡动画」开关（默认关闭）**；开启时 MainScreen 内容切换走 AnimatedContent fade 160ms，关闭时直接切换（保持现状行为）
+- **做（用户反馈补充）**：节拍器调试页「关闭/每次/仅首次」策略选择从 Radio 改 **SegmentedButton**（与功能页「监听地址」三段式一致；覆盖 UI-GUIDELINES "新 UI 不新增 segmented button" 决策，文档同步更新）
+- **做（用户反馈补充）**：节拍器调试页**运行指标卡片化**——裸 Monospace 文本改 FilledCard「运行指标」+ 逐字段中文标签行（最近执行耗时/错过到期点/并发跳过/超时次数/最近超时时长，等宽值，未注册显示 "-"）
+- **做（用户反馈补充）**：全部滚动容器底部与 NavigationBar 之间统一留 **24dp** 空隙（LazyColumn 页 contentPadding bottom=24dp；Column+verticalScroll 页 padding bottom=24dp）——消除内容贴 Tab 栏
 - **跳过（写入决策记录）**：TopAppBar 滚动收缩（顶层页面少、收益低）；功能矩阵全选父 checkbox（UI-GUIDELINES 标"可选"，范围克制不引入）
 
 ## 4. 文档更新

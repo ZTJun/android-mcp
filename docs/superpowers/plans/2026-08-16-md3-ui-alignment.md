@@ -530,7 +530,99 @@ git commit -m "feat: 日志页卡片式重设计（显示设置卡/Radio 行数�
 
 ---
 
-### Task 8: A5 Onboarding 等宽 + 条件过渡动画
+### Task 8: 节拍器 SegmentedButton + 底部空隙统一
+
+**Files:**
+- Modify: `app/src/main/java/io/androidmcp/ui/features/TickerDebugScreen.kt`
+- Modify: `app/src/main/java/io/androidmcp/ui/server/ServerScreen.kt`
+- Modify: `app/src/main/java/io/androidmcp/ui/device/DeviceScreen.kt`
+- Modify: `app/src/main/java/io/androidmcp/ui/features/FeaturesScreen.kt`
+- Modify: `app/src/main/java/io/androidmcp/ui/logs/LogsScreen.kt`
+- Modify: `app/src/main/java/io/androidmcp/ui/onboarding/OnboardingScreen.kt`（仅当需底部空隙时）
+
+**Interfaces:**
+- Consumes: 无新接口
+- Produces: ①PolicyRow 的「关闭/每次/仅首次」改 SegmentedButton 三段式（单选语义，与功能页监听地址一致）；②全部滚动容器底部与 NavigationBar 统一 24dp 空隙
+
+> 用户反馈补充项：节拍器策略选择用 Radio 不符合"三选一即时设置"的紧凑语义，改 SegmentedButton；同时全 App 滚动内容底部统一留 24dp（列表页 contentPadding bottom=24，Column 页 padding bottom=24），消除内容贴 Tab 栏。
+
+- [ ] **Step 1: TickerDebugScreen PolicyRow 改 SegmentedButton**
+
+```kotlin
+@Composable
+private fun PolicyRow(title: String, code: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("off" to "关闭", "every" to "每次", "first" to "仅首次").forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = code == value,
+                    onClick = { onChange(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                ) { Text(label) }
+            }
+        }
+    }
+}
+```
+
+import：`androidx.compose.material3.SegmentedButton`、`androidx.compose.material3.SegmentedButtonDefaults`、`androidx.compose.material3.SingleChoiceSegmentedButtonRow`；删除 `RadioButton` 与 `clickable`（若 PolicyRow 外无其他使用）。
+
+- [ ] **Step 2: 运行指标卡片化 + 字段说明**
+
+`SubscriberTunerSection` 中替换裸 Monospace 指标 Text（metrics 为 `SubscriberMetrics?`，未注册时为 null 显示 "-"），改为 FilledCard + 逐字段中文标签行：
+
+```kotlin
+FilledCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("运行指标", style = MaterialTheme.typography.titleMedium)
+        MetricRow("最近执行耗时", metrics?.lastCostMs?.let { "${it}ms" } ?: "-")
+        MetricRow("错过到期点（引擎忙/订阅者慢）", metrics?.missedRuns?.toString() ?: "-")
+        MetricRow("并发跳过（上一轮未结束）", metrics?.skippedRuns?.toString() ?: "-")
+        MetricRow("超时次数（1s 预算）", metrics?.timeoutCount?.toString() ?: "-")
+        MetricRow("最近超时时长", metrics?.lastTimeoutMs?.let { "${it}ms" } ?: "-")
+    }
+}
+
+@Composable
+private fun MetricRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+    }
+}
+```
+
+字段语义来源 `core/tick/UiTicker.kt` 的 SubscriberMetrics KDoc（missedRuns=静态缺口、skippedRuns=并发跳过）；保持现有 5 字段展示集，不新增字段。import：自封装 `io.androidmcp.ui.components.FilledCard`（若 PolicyRow 改造后仍需要）。
+
+- [ ] **Step 3: 统一底部空隙 24dp**
+
+| 页面 | 当前 | 改为 |
+|---|---|---|
+| ServerScreen | Column `verticalScroll(...).padding(16.dp)` | `padding(start=16.dp, top=16.dp, end=16.dp, bottom=24.dp)` |
+| DeviceScreen | 同上 | 同上 |
+| FeaturesScreen | LazyColumn `padding(horizontal=16.dp)` | `contentPadding = PaddingValues(bottom = 24.dp)`（保留 horizontal 16） |
+| LogsScreen | LazyColumn `contentPadding = PaddingValues(4.dp)` | `contentPadding = PaddingValues(top=4.dp, bottom=24.dp)` |
+| TickerDebugScreen | LazyColumn `padding(horizontal=16.dp)`（外层 Scaffold padding 后） | 追加 `contentPadding = PaddingValues(bottom = 24.dp)` |
+| OnboardingScreen | 全屏向导（非滚动 Tab 页） | 不改（Tab 栏不在此页） |
+
+import 变更：各 LazyColumn 页加 `androidx.compose.foundation.layout.PaddingValues`（若未引入）。
+
+- [ ] **Step 4: 构建 + 单测**
+
+Run: `./gradlew :app:assembleDebug :app:testDebugUnitTest`
+Expected: BUILD SUCCESSFUL，112 单测通过
+
+- [ ] **Step 5: 提交**
+
+```bash
+git add app/src/main/java/io/androidmcp/ui
+git commit -m "feat: 节拍器策略选择改 SegmentedButton + 运行指标卡片化 + 各页底部统一 24dp 空隙"
+```
+
+---
+
+### Task 9: A5 Onboarding 等宽 + 条件过渡动画
 
 **Files:**
 - Modify: `app/src/main/java/io/androidmcp/ui/onboarding/OnboardingScreen.kt`
