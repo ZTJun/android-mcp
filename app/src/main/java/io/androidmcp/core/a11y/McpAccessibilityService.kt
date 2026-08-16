@@ -109,32 +109,50 @@ class McpAccessibilityService : AccessibilityService() {
      * 节点在获取线程回收。不发布注册表，由调用方决定：防抖任务随即 publish，或快照兜底直接返回。
      */
     fun buildSnapshot(): Snapshot {
-        val root = getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) ?: return Snapshot(
-            packageName = null,
-            activity = null,
-            screen = screenInfo(),
-            timestamp = System.currentTimeMillis(),
-            root = null,
-        )
+        // getRootInActiveWindow(int) 重载为 API 33 新增：31/32 用无参版本（无预取优化）
+        val root = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getRootInActiveWindow(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
+        } else {
+            rootInActiveWindow
+        }
+        if (root == null) {
+            return Snapshot(
+                packageName = ownForegroundPackage(),
+                activity = null,
+                screen = screenInfo(),
+                timestamp = System.currentTimeMillis(),
+                root = null,
+            )
+        }
         val source = root.toSourceNode()
         val uiRoot = TreeBuilder.build(source, windowId = 0)
+        // 本 App 前台时活动窗口根节点 packageName 可能为 null（部分设备/窗口态）：
+        // 依次回退到重取根节点、自家前台任务（getRunningTasks 仅返回自家任务，恰为所需兜底）
+        val windowPkg = root.packageName?.toString()
+            ?: rootInActiveWindow?.packageName?.toString()
+            ?: ownForegroundPackage()
+        val activity = if (windowPkg == packageName) ownTopActivity() else null
         return Snapshot(
-            packageName = root.packageName?.toString(),
-            activity = activityName(),
+            packageName = windowPkg,
+            activity = activity,
             screen = screenInfo(),
             timestamp = System.currentTimeMillis(),
             root = uiRoot,
         )
     }
 
-    private fun activityName(): String? =
-        rootInActiveWindow?.packageName?.toString()?.let { pkg ->
-            try {
-                val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-                am.appTasks?.firstOrNull()?.taskInfo?.topActivity?.className
-                    ?: pkg
-            } catch (_: Exception) { pkg }
-        }
+    /** 自家前台任务兜底：getRunningTasks 自 API 29 起仅返回调用方任务（其余返回空） */
+    @Suppress("DEPRECATION")
+    private fun ownForegroundPackage(): String? = runCatching {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        am.getRunningTasks(1).firstOrNull()?.topActivity?.packageName
+    }.getOrNull()
+
+    /** 自家任务的栈顶 activity（仅对本 App 前台时有意义，供设备页展示） */
+    private fun ownTopActivity(): String? = runCatching {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        am.appTasks?.firstOrNull()?.taskInfo?.topActivity?.className
+    }.getOrNull()
 
     private fun screenInfo(): ScreenInfo {
         val dm = resources.displayMetrics
