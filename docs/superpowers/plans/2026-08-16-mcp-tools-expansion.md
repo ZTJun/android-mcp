@@ -1255,6 +1255,7 @@ val watchdog = WatchDog(
 )
 // companion 或构造参数注入 UiTicker 注册：
 init { UiTicker.register("watchdog", 1000) { tick -> watchdog.tick(tick) } }
+```
 
 - [ ] **Step 6: TickerDebugScreen 加 WatchDog 区** — 状态行（失速/正常 + 连续计数）+「失速自动重启 MCP server」开关（红字安全注释：重启会丢会话）；`stalled`/`stallCount` collect。
 
