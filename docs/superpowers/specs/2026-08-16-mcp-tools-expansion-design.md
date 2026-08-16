@@ -11,8 +11,8 @@
 
 1. **工具集扩展**：新增 26 个工具（11 → 37），覆盖系统动作、应用管理、文件、网络、
    剪贴板、通知等类别；
-2. **可观测性**：MCP Tab 展示会话数/SSE 连接数，支持会话上限配置；WatchDog 落地
-   （读 UiTicker metrics 判失速，可配置自动拉起）。
+2. **可观测性**：设置 Tab 新增可观测性子页（会话数/SSE 连接数/会话上限配置）；
+   WatchDog 落地（读 UiTicker metrics 判失速，可配置自动拉起）。
 
 **明确不做**（依据 C 轮可行性报告）：VpnService 抓包（VPN 独占互斥、常驻通知、
 实现成本高）；内容级网络监控（TLS 加密不可行）；任意 Intent 工具（需特权，
@@ -189,8 +189,8 @@ JVM 单测；`take_screenshot` 的 annotated 标注仍用完整快照（不受�
 - **会话上限**：SettingsRepository 新增 `maxSessions`（默认 8，范围 1–32，设置页
   数值选择）；`McpHttpServer` 在 /mcp 拦截：请求无 `Mcp-Session-Id` 头（新会话）且
   `sessions.size >= maxSessions` → 429 "session limit reached"。既有会话不受影响；
-- **UI**：MCP Tab 新增可观测性卡片（会话数/SSE 连接数/上限配置），走 MD3 卡片层级
-  （UI-GUIDELINES 页面模板）。
+- **UI**：设置 Tab 新增「可观测性」子页（会话数/SSE 连接数/上限配置，MD3 子页模式，
+  参照现有「关于」子页），主 Tab（MCP Tab）保持简洁不新增卡片。
 
 ### 5.2 WatchDog
 
@@ -243,13 +243,18 @@ tools/list 冒烟验证回归。
 | T8 | 系统动作 + 手势工具定义 | `core/mcp/tools/ToolsSystem.kt`、`core/mcp/tools/ToolsGesture.kt` | scroll 方向换算纯函数测试；模拟器 open_app/close_app/scroll |
 | T9 | 文件 + 网络工具定义 | `core/mcp/tools/ToolsFile.kt`、`core/mcp/tools/ToolsNetwork.kt` | 模拟器文件读写往返 + 白名单拒绝案例 + netstats |
 | T10 | 通知子系统 | `core/notification/`（新目录：NLS service/controller）、`core/mcp/tools/ToolsNotification.kt`、`AndroidManifest.xml`、`ui/matrix/MatrixScreen.kt`（特殊行）、引导文案 | NLS 授权流程（模拟器 cmd 授权）、`cmd notification list/get` 实测、dump parser 单测 |
-| T11 | 可观测性：会话数/SSE 连接/上限 + MCP Tab UI | `core/mcp/McpToolController.kt`、`core/mcp/McpHttpServer.kt`、`core/settings/SettingsRepository.kt`、`ui/server/`、`ui/settings/` | 429 上限触发实测；mcp.py 双会话验证 |
+| T11 | 可观测性：会话数/SSE 连接/上限 + 设置子页 | `core/mcp/McpToolController.kt`、`core/mcp/McpHttpServer.kt`、`core/settings/SettingsRepository.kt`、`ui/settings/`（新「可观测性」子页 + 入口导航） | 429 上限触发实测；mcp.py 双会话验证；主 Tab 保持简洁 |
 | T12 | WatchDog | `core/watchdog/`（新建）、`core/di/AppContainer.kt`、`ui/features/` 调试子页、测试 | 失速判定纯函数单测；调试页展示 |
 | T13 | 文档收尾 | `README.md`、根 `AGENTS.md`、`docs/UI-GUIDELINES.md`（如需） | 工具清单/剩余目标更新；提交前必检清单 |
 
 每个实现任务派发文本必须包含：权威路径校验要求、禁改文件（`libs.versions.toml`、
 他人任务文件）、验证命令、相关研究归档路径、技术约定摘要（CancellationException
-rethrow、shell 转义、列表语义合并等）。
+rethrow、shell 转义、列表语义合并等）。**行为以 AOSP 为准**：涉及 Android API
+语义问题（权限/Shell 命令/系统服务行为）必须先检索官方文档
+（developer.android.com 或 AOSP 源码）再实现，禁止臆想行为；不做 OEM 定制 ROM
+的兼容性假设（未来真机报告异常再单独维护）。**同一实现 ≥2 次未达预期时**，先
+调查是否存在可参考的相似实现（开源仓库/参考项目清单见根 AGENTS.md）再继续，
+不要无脑重试。
 
 ### 6.3 里程碑与验收
 
@@ -269,19 +274,20 @@ rethrow、shell 转义、列表语义合并等）。
   scroll 方向换算、WatchDogPolicy、矩阵 codec 新枚举往返、DeviceStateBuilder 组装
   （可测纯部分）、ClipboardBridge 决策逻辑；
 - **模拟器 E2E**（设备交互，验收子代理优先走 MCP 工具，非必要不用 adb）：
-  各里程碑清单见 6.3；通知授权的受限设置流程在 Android 14 模拟器上不可全复现
-  （受限设置是 A13+ 行为，A14 可复现），`cmd notification list/get` 实测是副通道
-  硬验证；
+  各里程碑清单见 6.3；通知授权的受限设置流程在 Android 14 模拟器上可复现，
+  `cmd notification list/get` 实测是副通道硬验证。**server 被杀恢复窗口**：
+  `close_app` 对自身包名会杀 server（自动恢复期间会话不可用），验收直接用
+  `scripts/mcp.py` 驱动（内置 Session not found 自动重建重试），无需 adb 干预；
 - **不引入 Robolectric**（项目铁律）；Android 框架类靠模拟器验证。
 
 ## 8. 风险与未知点
 
 | 风险 | 应对 |
 |---|---|
-| `cmd notification get` 在 OEM ROM 被魔改 | 工具错误信息如实报告；NLS 主通道兜底；真机实测待办记录 |
-| 剪贴板 overlay 焦点技巧在部分 ROM 不生效 | 两段式设计：直读成功即返回；overlay 失败返回明确错误 + 建议（先聚焦输入框再读）；A12+ toast 预期内 |
-| toybox `wget` 缺省（个别精简 ROM） | 工具执行时探测命令存在性，缺失返回明确错误 |
-| `am force-stop` 自己 → server 被杀 | 工具描述与文档注明（会话丢失是已知行为）；不改架构（预期内语义） |
+| `cmd notification get` 稳定性 | AOSP Android 12+ 源码实证的稳定 shell 接口（本 minSdk 31 全覆盖）；以 AOSP 行为为准，OEM 差异不在本轮考虑（真机报告异常再维护） |
+| 剪贴板 overlay 焦点被抢 | AOSP 层面读完即移除（窗口瞬时存在）；两段式设计：直读成功即返回，overlay 失败返回明确错误 + 建议（先聚焦输入框再读）；A12+ toast 预期内 |
+| toybox `wget` 可用性 | AOSP toybox 自 Android 9 起含 wget，以 AOSP 为准；执行时探测命令存在性，缺失返回明确错误 |
+| `am force-stop` 自己 → server 被杀 | 工具描述与文档注明（会话丢失是已知行为，自动恢复机制已存在）；验收用 mcp.py 自动重建，无需 adb |
 | mcpSdk `getSessions()` 包含已终止会话导致计数虚高 | SDK 会话无 TTL（现有行为）；UI 语义标注"会话（无 TTL）"；上限判定同样基于该 map |
 | PACKAGE_USAGE_STATS 授权引导 | 无授权时工具返回 `{"granted":false,...}` + 指引文案（工具响应内引导，不新增 UI 页面） |
 
@@ -292,6 +298,6 @@ rethrow、shell 转义、列表语义合并等）。
    （旧数据反序列化不崩、缺省回退默认）；
 3. 纯逻辑新增全部有 JVM 单测，全量单测绿；`assembleDebug` 通过；
 4. M1–M4 里程碑模拟器 E2E 全部通过（验收子代理独立交叉验证）；
-5. MCP Tab 展示会话数/SSE 连接数，会话上限可配且生效（429 实测）；
+5. 设置 Tab「可观测性」子页展示会话数/SSE 连接数，会话上限可配且生效（429 实测）；
 6. WatchDog 失速告警与拉起（开关控制）落地，调试页可见；
 7. README 工具清单更新；根 AGENTS.md 剩余目标勾销；无隐私泄露（提交前必检清单）。
