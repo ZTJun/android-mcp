@@ -3,8 +3,24 @@ package io.androidmcp.core.router
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-enum class Operation {
-    SNAPSHOT, TAP, SWIPE, LONG_PRESS, DOUBLE_TAP, TYPE_TEXT, PRESS_KEY, SCREENSHOT, LIST_APPS;
+enum class Operation(val supportedChannels: Set<Channel>) {
+    SNAPSHOT(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    TAP(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    SWIPE(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    LONG_PRESS(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    DOUBLE_TAP(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    TYPE_TEXT(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    PRESS_KEY(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    SCREENSHOT(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    LIST_APPS(setOf(Channel.SHIZUKU)),
+    OPEN_APP(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    GLOBAL_ACTION(setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+    DISMISS_KEYBOARD(setOf(Channel.SHIZUKU)),
+    CLOSE_APP(setOf(Channel.SHIZUKU)),
+    FILE(setOf(Channel.SHIZUKU)),
+    PINCH(setOf(Channel.SHIZUKU)),
+    NET_CONNECTIONS(setOf(Channel.SHIZUKU)),
+    NOTIFICATIONS(setOf(Channel.SHIZUKU));
 
     companion object {
         fun fromName(name: String?): Operation? = entries.firstOrNull { it.name == name }

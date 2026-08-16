@@ -82,6 +82,7 @@ fun MatrixScreen(
                     )
                     Checkbox(
                         checked = Channel.ACCESSIBILITY in enabled,
+                        enabled = Channel.ACCESSIBILITY in op.supportedChannels,
                         onCheckedChange = { checked ->
                             if (!checked || a11yConnected) {
                                 scope.launch {
@@ -102,6 +103,7 @@ fun MatrixScreen(
                     )
                     Checkbox(
                         checked = Channel.SHIZUKU in enabled,
+                        enabled = Channel.SHIZUKU in op.supportedChannels,
                         onCheckedChange = { checked ->
                             if (checked) {
                                 // 点击时主动监测通道状态（异步，不阻塞主线程）

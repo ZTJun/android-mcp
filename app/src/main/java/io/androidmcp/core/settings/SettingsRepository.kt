@@ -259,7 +259,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         enabledChannels(operation).isNotEmpty()
 
     fun defaultMatrix(): Map<Operation, Set<Channel>> =
-        Operation.entries.associateWith { setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU) }
+        Operation.entries.associateWith { it.supportedChannels }
 
     fun generateToken(): String {
         val chars = "0123456789abcdef"

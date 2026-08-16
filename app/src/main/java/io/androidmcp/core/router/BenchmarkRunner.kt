@@ -91,6 +91,7 @@ class BenchmarkRunner(
             Operation.TYPE_TEXT -> router.typeText("bench", forced = channel)
             Operation.PRESS_KEY -> router.pressKey(android.view.KeyEvent.KEYCODE_VOLUME_UP, forced = channel)
             Operation.LIST_APPS -> router.listInstalledApps()
+            else -> Unit
         }
     }
 

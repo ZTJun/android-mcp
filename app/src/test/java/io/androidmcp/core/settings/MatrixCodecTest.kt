@@ -26,4 +26,11 @@ class MatrixCodecTest {
         val decoded = matrix.toCodec().toMatrix()
         assertEquals(emptySet<Channel>(), decoded[Operation.TAP])
     }
+
+    @Test
+    fun `new operations round-trip through codec`() {
+        val matrix = Operation.entries.associateWith { it.supportedChannels }
+        val decoded = matrix.toCodec().toMatrix()
+        assertEquals(matrix, decoded)
+    }
 }
