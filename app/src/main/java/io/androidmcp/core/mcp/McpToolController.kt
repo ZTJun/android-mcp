@@ -39,7 +39,7 @@ class McpToolController(
 
     /** 按当前矩阵同步工具列表；幂等 */
     suspend fun syncTools() {
-        val desired = definitions.filter { settings.hasAnyChannel(it.operation) }
+        val desired = definitions.filter { it.operation == null || settings.hasAnyChannel(it.operation) }
         val desiredNames = desired.map { it.name }.toSet()
 
         val removed = registeredNames - desiredNames
