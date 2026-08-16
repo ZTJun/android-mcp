@@ -31,9 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.net.toUri
 import io.androidmcp.core.a11y.A11yGuidance
 import io.androidmcp.core.a11y.A11yStatus
 import io.androidmcp.core.a11y.McpAccessibilityService
@@ -116,7 +118,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 Text("设备信息", style = MaterialTheme.typography.titleMedium)
                 Text("${Build.MANUFACTURER} ${Build.MODEL}", style = MaterialTheme.typography.titleLarge)
                 Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", style = MaterialTheme.typography.labelSmall)
-                val dm = context.resources.displayMetrics
+                val dm = LocalResources.current.displayMetrics
                 Text("屏幕: ${dm.widthPixels} x ${dm.heightPixels} @ ${dm.densityDpi}dpi", style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -176,7 +178,7 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
                                 .clickable {
                                     context.startActivity(
                                         context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-                                            ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/")),
+                                            ?: Intent(Intent.ACTION_VIEW, "https://shizuku.rikka.app/download/".toUri()),
                                     )
                                 }
                                 .padding(vertical = 4.dp),

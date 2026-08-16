@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import io.androidmcp.BuildConfig
 import io.androidmcp.ui.icon.McpIcons
 
@@ -49,9 +50,9 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 windowInsets = WindowInsets(0.dp),
             )
         },
-        content = {
+        content = { padding ->
             Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -73,7 +74,7 @@ private fun createAppIconBitmap(context: Context): ImageBitmap {
     val drawable = context.packageManager.getApplicationIcon(context.packageName)
     val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 192
     val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 192
-    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).let { bmp ->
+    return createBitmap(width, height, Bitmap.Config.ARGB_8888).let { bmp ->
         drawable.setBounds(0, 0, width, height)
         Canvas(bmp).apply { drawable.draw(this) }
         bmp.asImageBitmap()

@@ -16,7 +16,6 @@ object McpIcons {
     val SettingsTab: Painter @Composable get() = painterResource(R.drawable.ic_settings)
     val InfoTab: Painter @Composable get() = painterResource(R.drawable.ic_info)
     val Refresh: Painter @Composable get() = painterResource(R.drawable.ic_refresh)
-    val Lock: Painter @Composable get() = painterResource(R.drawable.ic_lock)
     val Build: Painter @Composable get() = painterResource(R.drawable.ic_build)
     val Back: Painter @Composable get() = painterResource(R.drawable.ic_arrow_back)
     val ChevronRight: Painter @Composable get() = painterResource(R.drawable.ic_chevron_right)

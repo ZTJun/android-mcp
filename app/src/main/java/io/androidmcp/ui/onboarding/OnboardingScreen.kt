@@ -4,7 +4,6 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
 import kotlinx.coroutines.launch
@@ -137,7 +137,7 @@ fun OnboardingScreen(app: AppContainer) {
                 Button(onClick = {
                     context.startActivity(
                         context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-                            ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/")),
+                            ?: Intent(Intent.ACTION_VIEW, "https://shizuku.rikka.app/download/".toUri()),
                     )
                 }) { Text("打开 Shizuku") }
                 Spacer(Modifier.height(8.dp))
@@ -156,7 +156,7 @@ fun OnboardingScreen(app: AppContainer) {
                     }) { Text("生成令牌") }
                 } else {
                     Button(onClick = {
-                        if (!hasNotificationPermission) {
+                        if (!hasNotificationPermission && android.os.Build.VERSION.SDK_INT >= 33) {
                             notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                         complete()

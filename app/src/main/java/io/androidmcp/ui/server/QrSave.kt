@@ -5,13 +5,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.provider.MediaStore
+import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 
 /** 生成二维码位图（与 QrCode 组件同源），失败返回 null */
 fun generateQrBitmap(content: String, pxSize: Int): Bitmap? = runCatching {
     val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, pxSize, pxSize)
-    Bitmap.createBitmap(pxSize, pxSize, Bitmap.Config.RGB_565).apply {
+    createBitmap(pxSize, pxSize, Bitmap.Config.RGB_565).apply {
         val pixels = IntArray(pxSize * pxSize)
         for (y in 0 until pxSize) {
             for (x in 0 until pxSize) {

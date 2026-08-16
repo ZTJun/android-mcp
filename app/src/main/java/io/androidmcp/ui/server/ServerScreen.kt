@@ -56,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -89,7 +90,7 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             value = withContext(Dispatchers.IO) { LanIp.current() }
             if (value == null) {
                 attempt++
-                delay(1_000)
+                delay(1_000.milliseconds)
             }
         }
     }
@@ -187,7 +188,6 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     title = "证书指纹",
                     expanded = fingerprintExpanded,
                     onToggle = { fingerprintExpanded = !fingerprintExpanded },
-                    placeholder = "点按显示",
                 ) {
                     val fp = fingerprint
                     if (fp != null) {
@@ -214,7 +214,6 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     title = "访问令牌",
                     expanded = tokenExpanded,
                     onToggle = { tokenExpanded = !tokenExpanded },
-                    placeholder = "点按显示",
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -335,7 +334,6 @@ private fun SecretSection(
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
-    placeholder: String,
     content: @Composable () -> Unit,
 ) {
     Column {
@@ -359,7 +357,7 @@ private fun SecretSection(
             content()
         } else {
             Text(
-                placeholder,
+                "点按显示",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
