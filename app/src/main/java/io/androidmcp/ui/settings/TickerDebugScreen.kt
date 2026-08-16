@@ -61,11 +61,11 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
     BackHandler(onBack = onBack)
 
     val logsIntervalMs by app.settings.tickerLogsIntervalMs.collectAsState(initial = SettingsRepository.DEFAULT_LOGS_INTERVAL_MS)
-    val logsSuccess by app.settings.tickerLogsSuccessLog.collectAsState(initial = "off")
-    val logsSkip by app.settings.tickerLogsSkipLog.collectAsState(initial = "off")
+    val logsSuccess by app.settings.tickerLogsSuccessLog.collectAsState(initial = app.settings.tickerLogsSuccessLog.value)
+    val logsSkip by app.settings.tickerLogsSkipLog.collectAsState(initial = app.settings.tickerLogsSkipLog.value)
     val deviceIntervalMs by app.settings.tickerDeviceIntervalMs.collectAsState(initial = SettingsRepository.DEFAULT_DEVICE_INTERVAL_MS)
-    val deviceSuccess by app.settings.tickerDeviceSuccessLog.collectAsState(initial = "off")
-    val deviceSkip by app.settings.tickerDeviceSkipLog.collectAsState(initial = "off")
+    val deviceSuccess by app.settings.tickerDeviceSuccessLog.collectAsState(initial = app.settings.tickerDeviceSuccessLog.value)
+    val deviceSkip by app.settings.tickerDeviceSkipLog.collectAsState(initial = app.settings.tickerDeviceSkipLog.value)
 
     // 外层 MainScreen Scaffold 已含状态栏内边距，内层不再叠加 window insets
     Scaffold(
@@ -139,7 +139,7 @@ private fun WatchDogSection(app: AppContainer) {
     val scope = rememberCoroutineScope()
     val stalled by app.watchdog.stalled.collectAsState(initial = false)
     val stallCount by app.watchdog.stallCount.collectAsState(initial = 0)
-    val restart by app.settings.watchdogRestart.collectAsState(initial = false)
+    val restart by app.settings.watchdogRestart.collectAsState(initial = app.settings.watchdogRestart.value)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(

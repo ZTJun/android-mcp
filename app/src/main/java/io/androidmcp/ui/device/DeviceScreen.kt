@@ -42,7 +42,6 @@ import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
-import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.shizuku.ShizukuStatus
 import io.androidmcp.core.shizuku.deriveShizukuStatus
 import io.androidmcp.core.tick.LogVerbosity
@@ -62,10 +61,10 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val shizukuPermission by app.shizuku.permissionGranted.collectAsStateWithLifecycle()
 
     val deviceIntervalMs by app.settings.tickerDeviceIntervalMs.collectAsStateWithLifecycle(
-        initialValue = SettingsRepository.DEFAULT_DEVICE_INTERVAL_MS,
+        initialValue = app.settings.tickerDeviceIntervalMs.value,
     )
-    val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = "off")
-    val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = "off")
+    val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = app.settings.tickerDeviceSuccessLog.value)
+    val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = app.settings.tickerDeviceSkipLog.value)
 
     var channelTick by remember { mutableIntStateOf(0) }
     // 间隔/打印策略/连接状态变化 → 重新注册，设备页可见期间即时生效
@@ -224,10 +223,10 @@ private fun ChannelRow(name: String, statusText: String, good: Boolean) {
 
 @Composable
 private fun BenchmarkCard(app: AppContainer) {
-    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = app.settings.benchmarkResults.value)
     val running by app.benchmark.running.collectAsStateWithLifecycle()
     val lastRunFailed by app.benchmark.lastRunFailed.collectAsStateWithLifecycle()
-    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = app.settings.featureMatrix.value)
     val anyChannelEnabled = matrix.values.any { it.isNotEmpty() }
 
     FilledCard(Modifier.fillMaxWidth()) {

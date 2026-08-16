@@ -150,7 +150,7 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
-    val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = app.settings.useDynamicColor.value)
     ListItem(
         headlineContent = { Text("动态取色") },
         supportingContent = {
@@ -172,7 +172,7 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
             )
         },
     )
-    val uiAnimations by app.settings.uiAnimations.collectAsStateWithLifecycle(initialValue = false)
+    val uiAnimations by app.settings.uiAnimations.collectAsStateWithLifecycle(initialValue = app.settings.uiAnimations.value)
     ListItem(
         headlineContent = { Text("界面过渡动画") },
         supportingContent = {
@@ -198,11 +198,11 @@ private fun AppearanceRow(app: AppContainer, scope: CoroutineScope) {
 
 @Composable
 private fun DebugSection(app: AppContainer, scope: CoroutineScope, onOpenTickerDebug: () -> Unit) {
-    val debugMode by app.settings.debugMode.collectAsStateWithLifecycle(initialValue = false)
-    val noTokenMCP by app.settings.debugNoTokenMCP.collectAsStateWithLifecycle(initialValue = false)
-    val noTokenLogs by app.settings.debugNoTokenLogs.collectAsStateWithLifecycle(initialValue = false)
-    val bindChoice by app.settings.debugBindLabel.collectAsStateWithLifecycle(initialValue = 0)
-    val lanTls by app.settings.lanTlsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val debugMode by app.settings.debugMode.collectAsStateWithLifecycle(initialValue = app.settings.debugMode.value)
+    val noTokenMCP by app.settings.debugNoTokenMCP.collectAsStateWithLifecycle(initialValue = app.settings.debugNoTokenMCP.value)
+    val noTokenLogs by app.settings.debugNoTokenLogs.collectAsStateWithLifecycle(initialValue = app.settings.debugNoTokenLogs.value)
+    val bindChoice by app.settings.debugBindLabel.collectAsStateWithLifecycle(initialValue = app.settings.debugBindLabel.value)
+    val lanTls by app.settings.lanTlsEnabled.collectAsStateWithLifecycle(initialValue = app.settings.lanTlsEnabled.value)
 
     val warnNoAuth = bindChoice != 0 && (noTokenMCP || noTokenLogs)
 

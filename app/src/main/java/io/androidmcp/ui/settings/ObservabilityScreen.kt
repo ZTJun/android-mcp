@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
-import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.ui.components.FilledCard
 import io.androidmcp.ui.components.mcpAppBarWindowInsets
 import io.androidmcp.ui.icon.McpIcons
@@ -49,7 +48,7 @@ fun ObservabilityScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifie
     val sessionCount by app.toolController.sessionCount.collectAsStateWithLifecycle(initialValue = 0)
     val sseCount by app.httpServer.sseConnectionCount.collectAsStateWithLifecycle(initialValue = 0)
     val maxSessions by app.settings.maxSessions.collectAsStateWithLifecycle(
-        initialValue = SettingsRepository.DEFAULT_MAX_SESSIONS,
+        initialValue = app.settings.maxSessions.value,
     )
 
     // 外层 MainScreen Scaffold 已含状态栏内边距，内层不再叠加 window insets

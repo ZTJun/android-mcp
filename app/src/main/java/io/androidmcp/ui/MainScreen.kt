@@ -129,7 +129,7 @@ fun MainScreen(app: AppContainer) {
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
-        val uiAnimations by app.settings.uiAnimations.collectAsState(initial = false)
+        val uiAnimations by app.settings.uiAnimations.collectAsState(initial = app.settings.uiAnimations.value)
         if (uiAnimations) {
             AnimatedContent(
                 targetState = selected,

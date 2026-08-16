@@ -12,15 +12,32 @@ import io.androidmcp.core.router.SettingsRepositoryDelegate
 import io.androidmcp.core.router.toBenchmark
 import io.androidmcp.core.router.toCodec
 import io.androidmcp.core.router.toMatrix
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private val Context.dataStore by preferencesDataStore(name = "android_mcp")
 
 class SettingsRepository(private val context: Context) : SettingsRepositoryDelegate {
+
+    // 设置值缓存（app 级、进程内常驻）：页面销毁重建后重新收集时，首帧即当前值，
+    // 消除"从默认值动画到当前值"的闪变（M3 Switch/Checkbox 自带切换动画会放大该问题）
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private fun <T> Flow<T>.cached(initial: T): StateFlow<T> {
+        val state = MutableStateFlow(initial)
+        cacheScope.launch { collect { state.value = it } }
+        return state.asStateFlow()
+    }
 
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_complete")
@@ -61,95 +78,95 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         const val MAX_MAX_SESSIONS = 32
     }
 
-    val onboardingComplete: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.ONBOARDING] ?: false }
+    val onboardingComplete: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.ONBOARDING] ?: false }.cached(false)
 
-    val accessToken: Flow<String> =
-        context.dataStore.data.map { it[Keys.TOKEN] ?: "" }
+    val accessToken: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.TOKEN] ?: "" }.cached("")
 
-    val bindHost: Flow<String> =
-        context.dataStore.data.map { it[Keys.BIND_HOST] ?: "127.0.0.1" }.distinctUntilChanged()
+    val bindHost: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.BIND_HOST] ?: "127.0.0.1" }.distinctUntilChanged().cached("127.0.0.1")
 
-    val serverPort: Flow<Int> =
-        context.dataStore.data.map { it[Keys.PORT] ?: 8080 }.distinctUntilChanged()
+    val serverPort: StateFlow<Int> =
+        context.dataStore.data.map { it[Keys.PORT] ?: 8080 }.distinctUntilChanged().cached(8080)
 
     /** server 期望开关状态（持久化；进程被杀后据此恢复或保持停止） */
-    val serverEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.SERVER_ENABLED] ?: false }.distinctUntilChanged()
+    val serverEnabled: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.SERVER_ENABLED] ?: false }.distinctUntilChanged().cached(false)
 
-    val logServerEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.LOG_SERVER_ENABLED] ?: false }
+    val logServerEnabled: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.LOG_SERVER_ENABLED] ?: false }.cached(false)
 
-    val featureMatrix: Flow<Map<Operation, Set<Channel>>> =
+    val featureMatrix: StateFlow<Map<Operation, Set<Channel>>> =
         context.dataStore.data.map { prefs ->
             val raw = prefs[Keys.MATRIX]
             if (raw.isNullOrBlank()) defaultMatrix() else raw.toMatrix().ifEmpty { defaultMatrix() }
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().cached(defaultMatrix())
 
-    val benchmarkResults: Flow<Map<Operation, Map<Channel, Long>>> =
+    val benchmarkResults: StateFlow<Map<Operation, Map<Channel, Long>>> =
         context.dataStore.data.map { prefs ->
             prefs[Keys.BENCHMARK]?.toBenchmark() ?: emptyMap()
-        }
+        }.cached(emptyMap())
 
-    val debugMode: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.DEBUG_MODE] ?: false }.distinctUntilChanged()
+    val debugMode: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_MODE] ?: false }.distinctUntilChanged().cached(false)
 
-    val debugNoTokenMCP: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_MCP] ?: false }.distinctUntilChanged()
+    val debugNoTokenMCP: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_MCP] ?: false }.distinctUntilChanged().cached(false)
 
-    val debugNoTokenLogs: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_LOGS] ?: false }.distinctUntilChanged()
+    val debugNoTokenLogs: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.DEBUG_NO_TOKEN_LOGS] ?: false }.distinctUntilChanged().cached(false)
 
-    val debugBind: Flow<String> =
-        context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST }.distinctUntilChanged()
+    val debugBind: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST }.distinctUntilChanged().cached(BIND_LOCALHOST)
 
     // 监听地址档位（0=仅本地 1=局域网 2=公共网络）：局域网/公共网络绑定值同为 "::"，
     // 必须单独记档位；老数据无 label 时按 bind 值回退（"::" → 1）
-    val debugBindLabel: Flow<Int> = combine(
+    val debugBindLabel: StateFlow<Int> = combine(
         context.dataStore.data.map { it[Keys.DEBUG_BIND_LABEL] },
         context.dataStore.data.map { it[Keys.DEBUG_BIND] ?: BIND_LOCALHOST },
     ) { label, bind -> label ?: if (bind == BIND_DUAL_STACK) 1 else 0 }
-        .distinctUntilChanged()
+        .distinctUntilChanged().cached(0)
 
-    val tickerLogsIntervalMs: Flow<Int> =
+    val tickerLogsIntervalMs: StateFlow<Int> =
         context.dataStore.data.map { it[Keys.TICKER_LOGS_INTERVAL_MS] ?: DEFAULT_LOGS_INTERVAL_MS }
-            .distinctUntilChanged()
+            .distinctUntilChanged().cached(DEFAULT_LOGS_INTERVAL_MS)
 
-    val tickerDeviceIntervalMs: Flow<Int> =
+    val tickerDeviceIntervalMs: StateFlow<Int> =
         context.dataStore.data.map { it[Keys.TICKER_DEVICE_INTERVAL_MS] ?: DEFAULT_DEVICE_INTERVAL_MS }
-            .distinctUntilChanged()
+            .distinctUntilChanged().cached(DEFAULT_DEVICE_INTERVAL_MS)
 
-    val tickerLogsSuccessLog: Flow<String> =
-        context.dataStore.data.map { it[Keys.TICKER_LOGS_SUCCESS_LOG] ?: "off" }.distinctUntilChanged()
+    val tickerLogsSuccessLog: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_LOGS_SUCCESS_LOG] ?: "off" }.distinctUntilChanged().cached("off")
 
-    val tickerLogsSkipLog: Flow<String> =
-        context.dataStore.data.map { it[Keys.TICKER_LOGS_SKIP_LOG] ?: "off" }.distinctUntilChanged()
+    val tickerLogsSkipLog: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_LOGS_SKIP_LOG] ?: "off" }.distinctUntilChanged().cached("off")
 
-    val tickerDeviceSuccessLog: Flow<String> =
-        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SUCCESS_LOG] ?: "off" }.distinctUntilChanged()
+    val tickerDeviceSuccessLog: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SUCCESS_LOG] ?: "off" }.distinctUntilChanged().cached("off")
 
-    val tickerDeviceSkipLog: Flow<String> =
-        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SKIP_LOG] ?: "off" }.distinctUntilChanged()
+    val tickerDeviceSkipLog: StateFlow<String> =
+        context.dataStore.data.map { it[Keys.TICKER_DEVICE_SKIP_LOG] ?: "off" }.distinctUntilChanged().cached("off")
 
-    val lanTlsEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.LAN_TLS] ?: true }.distinctUntilChanged()
+    val lanTlsEnabled: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.LAN_TLS] ?: true }.distinctUntilChanged().cached(true)
 
-    val tlsPort: Flow<Int> =
-        context.dataStore.data.map { it[Keys.TLS_PORT] ?: DEFAULT_TLS_PORT }.distinctUntilChanged()
+    val tlsPort: StateFlow<Int> =
+        context.dataStore.data.map { it[Keys.TLS_PORT] ?: DEFAULT_TLS_PORT }.distinctUntilChanged().cached(DEFAULT_TLS_PORT)
 
-    val useDynamicColor: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.USE_DYNAMIC_COLOR] ?: true }.distinctUntilChanged()
+    val useDynamicColor: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.USE_DYNAMIC_COLOR] ?: true }.distinctUntilChanged().cached(true)
 
-    val uiAnimations: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.UI_ANIMATIONS] ?: false }.distinctUntilChanged()
+    val uiAnimations: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.UI_ANIMATIONS] ?: false }.distinctUntilChanged().cached(false)
 
-    val maxSessions: Flow<Int> =
+    val maxSessions: StateFlow<Int> =
         context.dataStore.data
             .map { (it[Keys.MAX_SESSIONS] ?: DEFAULT_MAX_SESSIONS).coerceIn(MIN_MAX_SESSIONS, MAX_MAX_SESSIONS) }
-            .distinctUntilChanged()
+            .distinctUntilChanged().cached(DEFAULT_MAX_SESSIONS)
 
-    val watchdogRestart: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.WATCHDOG_RESTART] ?: false }.distinctUntilChanged()
+    val watchdogRestart: StateFlow<Boolean> =
+        context.dataStore.data.map { it[Keys.WATCHDOG_RESTART] ?: false }.distinctUntilChanged().cached(false)
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
