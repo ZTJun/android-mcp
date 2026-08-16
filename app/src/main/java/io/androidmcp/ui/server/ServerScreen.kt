@@ -1,7 +1,13 @@
 package io.androidmcp.ui.server
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ElevatedCard
 import io.androidmcp.ui.components.FilledCard
@@ -19,6 +24,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +57,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -92,8 +101,21 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     var fingerprintExpanded by rememberSaveable { mutableStateOf(false) }
     var tokenExpanded by rememberSaveable { mutableStateOf(false) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    /** 长按复制到剪贴板 + Snackbar 反馈 */
+    fun copySecret(label: String, text: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        scope.launch { snackbarHostState.showSnackbar("已复制：$label") }
+    }
+
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // 状态总览：ElevatedCard（主视觉）
@@ -158,9 +180,9 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
 
-        // 安全信息：证书指纹 + 访问令牌合并（点击展开，disclosure 无障碍模式）
+        // 安全信息：证书指纹 + 访问令牌合并（点击展开，长按复制；disclosure 无障碍模式）
         FilledCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecretSection(
                     title = "证书指纹",
                     expanded = fingerprintExpanded,
@@ -169,17 +191,20 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                 ) {
                     val fp = fingerprint
                     if (fp != null) {
-                        SelectionContainer {
-                            Text(
-                                fp,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        Text(
+                            fp,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { fingerprintExpanded = false },
+                                    onLongClick = { copySecret("证书指纹", fp) },
+                                ),
+                        )
                     } else {
                         Text(
                             "（证书未生成）",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -191,10 +216,15 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                     onToggle = { tokenExpanded = !tokenExpanded },
                     placeholder = "点按显示",
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             token.ifBlank { "（未生成）" },
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.combinedClickable(
+                                enabled = token.isNotBlank(),
+                                onClick = { tokenExpanded = false },
+                                onLongClick = { copySecret("访问令牌", token) },
+                            ),
                         )
                         OutlinedButton(onClick = {
                             scope.launch {
@@ -239,7 +269,24 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
                         fingerprint = fingerprint,
                     )
                     if (qrContent != null) {
-                        QrCode(qrContent)
+                        Box(
+                            Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = {
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            generateQrBitmap(qrContent, 1024)
+                                                ?.let { saveQrPng(context, it, "android-mcp-qr.png") }
+                                        }
+                                        snackbarHostState.showSnackbar(
+                                            if (saved != null) "二维码已保存到相册 Pictures/Android MCP" else "保存失败",
+                                        )
+                                    }
+                                },
+                            ),
+                        ) {
+                            QrCode(qrContent)
+                        }
                     } else {
                         Text(
                             "未获取到局域网 IP，无法生成二维码",
@@ -274,9 +321,15 @@ fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
             }
         }
     }
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
+    }
 }
 
 /** 安全信息分区：标题持久显示、点击展开/收起（disclosure 无障碍模式） */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SecretSection(
     title: String,
@@ -293,7 +346,7 @@ private fun SecretSection(
                 .semantics { stateDescription = if (expanded) "已展开" else "已收起" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Icon(
                 if (expanded) McpIcons.ExpandLess else McpIcons.ExpandMore,
                 contentDescription = null,
@@ -302,12 +355,12 @@ private fun SecretSection(
             )
         }
         if (expanded) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
             content()
         } else {
             Text(
                 placeholder,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
