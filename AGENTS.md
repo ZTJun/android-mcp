@@ -101,9 +101,9 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 
 | 项目 | 要点 |
 |---|---|
-| `mobile-next/mobile-mcp` | 最成熟的 mobile MCP（iOS+Android，ADB 架构，accessibility-first） |
+| `mobile-next/mobile-mcp` | mobile MCP 主要参考之一（iOS+Android，ADB 架构，accessibility-first） |
 | `CursorTouch/Android-MCP` | Python+ADB，快照压缩参考（只提可点击元素） |
-| `danielealbano/android-remote-control-mcp` | 跑在手机上的 MCP（Ktor+Netty，57 工具，token 优化思路）——同类最强参考 |
+| `danielealbano/android-remote-control-mcp` | 跑在手机上的 MCP（Ktor+Netty，57 工具，token 优化思路）——本项目主要参考 |
 | `thedjchi/Shizuku`（fork） | 官方 Shizuku 的增强 fork（Android 17/联发科/Android TV 修复）；daemon 侧可直接替换使用（API 协议兼容），API 库勿迁（newProcess 已移除，无 Maven 制品，工具链 AGP 9 连锁） |
 | `AlexGladkov/claude-in-mobile` | "Like Claude in Chrome but for mobile" |
 | `niki914/agentic-nexus` | 手机原生 agent（Accessibility/Root/Shizuku） |
