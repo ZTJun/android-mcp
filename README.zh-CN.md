@@ -24,16 +24,16 @@ UI 快照、点击、滑动、中文输入、截图、应用管理，全部通�
 ## 特性
 
 - **实时优先**：UI 快照优先走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
-- **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback。启动时自动基准选出每操作的最快通道。基准只压测只读操作，无副作用。
+- **双通道互备**：AccessibilityService（手势、中文输入、截图）与 Shizuku（uiautomator、input、screencap、pm）互为 fallback。启动时自动基准选出每操作的最快通道。基准只压测只读操作，无副作用。
 - **本地执行**：MCP server 内嵌在 APK 里（Ktor Netty + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
 - **局域网 TLS**：局域网绑定下默认启用 HTTPS（设备自签证书 + SHA-256 指纹展示），token 不再明文暴露
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，任意符合规范的 Agent 平台均可接入
 - **健壮性**：server 期望状态持久化，进程被杀自动恢复。token 变更热更新，不中断会话。a11y 断连自动通知引导。
 - **可观测日志**：独立进程提供 HTTP 日志端点。可用 `:8081/logs?tail=N` 拉取，或用 `/logs/stream` SSE 实时流监控。日志服务与 MCP 协议完全分离。
-- **调试模式**：可选免 token 端点（MCP/日志）与监听地址（仅本地/局域网/公共网络），默认关闭且仅本机绑定
-- **完整前端**：Material Design 3（动态取色 + 基线回退）。5 Tab 结构（MCP/设备/功能/日志/设置）。MCP 页含安全信息卡（证书指纹与令牌，点击展开）与扫码接入。功能页为功能矩阵：复选框精确控制每个工具暴露哪些通道实现；无实现的通道灰显禁用；勾选未启用通道时 Snackbar 引导跳转设备页开启。设备页含基准测试与通道健康。日志页含行数 SegmentedButtons 与右上角刷新。设置页含外观、调试、节拍器、可观测性与关于入口。
+- **调试模式**：可选免 token 端点（MCP、日志）与监听地址（仅本地、局域网、公共网络），默认关闭且仅本机绑定
+- **完整前端**：Material Design 3（动态取色与基线回退）。5 Tab 结构（MCP、设备、功能、日志、设置）。MCP 页含安全信息卡（证书指纹与令牌，点击展开）与扫码接入。功能页为功能矩阵：复选框精确控制每个工具暴露哪些通道实现；无实现的通道灰显禁用；勾选未启用通道时 Snackbar 引导跳转设备页开启。设备页含基准测试与通道健康。日志页含行数 SegmentedButtons 与右上角刷新。设置页含外观、调试、节拍器、可观测性与关于入口。
 - **动态工具**：功能矩阵勾选变化即时增减 MCP 工具（`tools/listChanged`）
-- **工具扩展（37 个）**：在既有 11 个操控工具基础上新增 26 个，覆盖 7 类：系统动作、查询、剪贴板、文件、手势、网络、通知（详见下方工具表）。`get_device_state` 扩展 battery/network/orientation 字段。`take_snapshot` 支持 `focusedOnly`/`depthLimit` 过滤。
+- **工具扩展（37 个）**：在既有 11 个操控工具基础上新增 26 个，覆盖 7 类：系统动作、查询、剪贴板、文件、手势、网络、通知（详见下方工具表）。`get_device_state` 扩展 battery、network、orientation 字段。`take_snapshot` 支持 `focusedOnly`/`depthLimit` 过滤。
 - **可观测性**：设置页可观测性子页实时显示会话数与 SSE 连接数。会话上限可配（1-32，默认 8），超限新会话返回 429。WatchDog 失速看门狗：5s 无进展判定失速，连续 3 轮可自动拉起 server，开关默认关。
 
 ## 架构
@@ -71,26 +71,26 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 1. 首启引导：开启**辅助功能**（实时 UI 树 + 手势）
 2. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（无线调试或 root 启动），用于 shell 级操作。Android 17、联发科或 Android TV 设备推荐使用 [thedjchi fork](https://github.com/thedjchi/Shizuku) 版 Shizuku。该 fork 增强 daemon 侧，与本 App 的 API 依赖协议兼容。
-3. 生成**访问令牌**——所有 MCP 调用必须携带
+3. 生成**访问令牌**。所有 MCP 调用必须携带
 
 ### 启动服务
 
-Server Tab 打开开关 → 前台服务启动，监听 `http://<host>:8080/mcp`。默认仅本机（127.0.0.1），可在功能页调试模式中改为局域网绑定。
+Server Tab 打开开关，前台服务随即启动，监听 `http://<host>:8080/mcp`。默认仅本机（127.0.0.1），可在功能页调试模式中改为局域网绑定。
 
 ### 局域网安全接入（TLS）
 
-局域网绑定下（功能 Tab → 调试模式 → 监听地址 = 局域网/公共网络），**HTTPS 默认开启**。服务额外监听 `https://<手机IP>:8443/mcp`。证书为设备自签，每台设备独立生成。
+局域网绑定下（功能 Tab 的调试模式中，把监听地址设为局域网或公共网络），**HTTPS 默认开启**。服务额外监听 `https://<手机IP>:8443/mcp`。证书为设备自签，每台设备独立生成。
 
 Server Tab 显示接入所需的全部信息，扫码或照抄即可：
 
 - **地址**：`https://<手机IP>:8443/mcp`
-- **证书指纹**：SHA-256（冒号分隔大写）——自签证书的**信任锚点**，客户端首次连接前人工核对
+- **证书指纹**：SHA-256（冒号分隔大写）。它是自签证书的**信任锚点**，客户端首次连接前人工核对
 - **二维码**：内含完整接入串 `https://<ip>:8443/mcp?token=<token>&fp=<指纹>`（token 经 URL 传参仅在 HTTPS 连接下被接受；明文 HTTP 会拒绝 URL 内 token）
 
 客户端信任（任选其一）：
 
 ```bash
-# 用 App 显示的指纹严格校验（推荐；冒号/大小写可忽略）
+# 用 App 显示的指纹严格校验（推荐；冒号与大小写可忽略）
 MCP_FP="AA:BB:CC:..." MCP_URL=https://<ip>:8443/mcp python3 scripts/mcp.py
 
 # 跳过校验（仅调试；指纹未核对 = 可能被中间人攻击）
@@ -107,11 +107,11 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 |---|---|
 | `take_snapshot` | 当前 UI 嵌套 JSON 树（稳定元素 id；`focusedOnly` 只返回焦点路径、`depthLimit` 限制树深） |
 | `take_screenshot` | PNG 截图；`annotated=true` 在元素上绘制编号边框；支持缩放 |
-| `wait_for_element` | 按 text/contentDesc/resourceId 等待元素出现/消失（事件驱动，非轮询） |
-| `tap` / `swipe` / `long_press` / `double_tap` | 坐标或元素 id 交互 |
+| `wait_for_element` | 按 text、contentDesc、resourceId 等待元素出现或消失（事件驱动，非轮询） |
+| `tap`、`swipe`、`long_press`、`double_tap` | 坐标或元素 id 交互 |
 | `type_text` | 文本输入（a11y 通道支持中文；shizuku 仅 ASCII） |
-| `press_key` | home/back/enter/volume 等 17 种按键 |
-| `get_device_state` | 机型/屏幕/前台应用/通道健康 + 电量/网络/屏幕方向 |
+| `press_key` | home、back、enter、volume 等 17 种按键 |
+| `get_device_state` | 机型、屏幕、前台应用、通道健康，另加电量、网络与屏幕方向 |
 | `list_installed_apps` | 用户安装应用列表（Shizuku 专属） |
 
 ### 扩展工具（26 个）
@@ -130,7 +130,7 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 
 | 工具 | 说明 |
 |---|---|
-| `find_nodes` | 按 text/contentDesc/resourceId 在当前 UI 树精确查找（AND 条件） |
+| `find_nodes` | 按 text、contentDesc、resourceId 在当前 UI 树精确查找（AND 条件） |
 | `get_node_details` | 按稳定 ID 返回节点全量信息（含子树） |
 | `wait_for_idle` | 等待 a11y 事件流静默（无轮询延迟） |
 
@@ -156,21 +156,21 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 
 | 工具 | 说明 |
 |---|---|
-| `scroll` | 按方向滚动一屏（up/down/left/right，可调距离比例） |
+| `scroll` | 按方向滚动一屏（up、down、left、right，可调距离比例） |
 | `pinch` | 双指捏合缩放（Shizuku 专属；scale<1 缩小、>1 放大） |
 
 **网络（2）**
 
 | 工具 | 说明 |
 |---|---|
-| `get_network_usage` | 当前自然月每应用 rx/tx 字节。已授权走 NetworkStatsManager；未授权走 dumpsys 路径（Android 14+ 无数据，返回 `granted=false` + 授权引导文案）。 |
-| `list_tcp_connections` | 设备当前 TCP 连接瞬时快照（四元组/状态/uid，Shizuku 专属） |
+| `get_network_usage` | 当前自然月每应用 rx、tx 字节。已授权走 NetworkStatsManager；未授权走 dumpsys 路径（Android 14+ 无数据，返回 `granted=false` + 授权引导文案）。 |
+| `list_tcp_connections` | 设备当前 TCP 连接瞬时快照（四元组、状态、uid，Shizuku 专属） |
 
 **通知（6，NLS 主通道 + Shizuku 副通道）**
 
 | 工具 | 说明 |
 |---|---|
-| `notification_list` | 活动通知列表（双通道合并去重，含 actions/可回复标记） |
+| `notification_list` | 活动通知列表（双通道合并去重，含 actions 与可回复标记） |
 | `notification_open` | 打开通知（触发 contentIntent；仅 NLS 已授权） |
 | `notification_dismiss` | 关闭通知（仅 NLS 已授权） |
 | `notification_snooze` | 小睡通知（NLS 或 shizuku `cmd notification snooze`） |
@@ -222,11 +222,11 @@ python3 scripts/mcp.py press home
 ## 开发
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 183 个 JVM 单测（router/parser/codec/auth/ticker/tls/a11y/watchdog/pathguard）
+./gradlew :app:testDebugUnitTest    # 183 个 JVM 单测（router、parser、codec、auth、ticker、tls、a11y、watchdog、pathguard）
 ./gradlew :app:assembleDebug
 ```
 
-代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（服务启动→请求→路由→应答全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
+代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（从服务启动到请求、路由、应答的全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
 
 每个 MCP 工具的功能、参数与用例见 `docs/tools/<工具名>.md`（模板 `docs/tools/SAMPLE.md`）。权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
 
@@ -239,7 +239,7 @@ python3 scripts/mcp.py press home
 - `get_network_usage` 未授予使用情况访问时（Android 14+ dumpsys 无数据）返回 `granted=false` + 授权引导。
 - 通知工具依赖通知使用权授权。Android 13+ 可能被受限设置拦截。Android 15+ 敏感通知在 NLS 侧被遮蔽（Shizuku 副通道可读全文，见上）。
 - Shizuku 每次重启手机需重新启动（无线调试方式）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
-- 调试模式免 token + 局域网绑定会无凭据暴露端点（App 内红字警告，默认关闭）
+- 调试模式免 token 加局域网绑定会无凭据暴露端点（App 内红字警告，默认关闭）
 
 ## License
 
