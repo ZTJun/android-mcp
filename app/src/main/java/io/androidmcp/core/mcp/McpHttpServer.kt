@@ -30,7 +30,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -135,7 +134,7 @@ class McpHttpServer(
         }
     }
 
-    suspend fun stop() {
+    fun stop() {
         tokenCollector?.cancel()
         tokenCollector = null
         for (engine in engines) {

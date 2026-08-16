@@ -6,7 +6,6 @@ import io.androidmcp.core.router.Operation
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 internal object ToolsSystem {
 

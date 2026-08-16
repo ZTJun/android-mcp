@@ -1,23 +1,25 @@
 package io.androidmcp.core.mcp.tools
 
+import android.annotation.SuppressLint
 import io.androidmcp.core.mcp.ToolArgs
 import io.androidmcp.core.mcp.ToolDefinition
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.shizuku.PathGuard
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+// 白名单按 shell uid 的字面路径设计（PathGuard 三前缀），故意硬编码 /sdcard/ 系路径
+@SuppressLint("SdCardPath")
 internal object ToolsFile {
 
     private const val MAX_CONTENT_BYTES = 65_536
     private const val DEFAULT_READ_BYTES = 65_536
     private const val WHITELIST_TEXT = "/sdcard/、/storage/emulated/0/、/data/local/tmp/"
 
-    /** 白名单（PathGuard 三前缀）解析 + shell 元字符校验，失败抛 IllegalArgumentException */
+    /** 白名单（PathGuard 三个前缀）解析 + shell 元字符校验，失败抛 IllegalArgumentException */
     private fun resolvePath(args: JsonObject?): String {
         val raw = ToolArgs.str(args, "path") ?: throw IllegalArgumentException("缺少 path")
         val resolved = PathGuard.resolve(raw)

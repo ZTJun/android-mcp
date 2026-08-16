@@ -12,7 +12,8 @@ object ShellMarkerProtocol {
     fun marker(seq: Long, salt: Long): String = "__MCP_END_${seq}_${salt.toString(16)}"
 
     /** 把用户命令包成单行脚本：合并 stderr，回显退出码 */
-    fun script(command: String, marker: String): String = "{ $command; } 2>&1; echo \"$marker \$?\""
+    fun script(command: String, marker: String): String =
+        $$"{ $$command; } 2>&1; echo \"$$marker $?\""
 
     /**
      * 从完整响应中解析 (命令输出, 退出码)；未找到标记返回 null。

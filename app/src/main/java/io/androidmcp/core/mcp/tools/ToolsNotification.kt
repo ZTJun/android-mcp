@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -57,7 +56,6 @@ internal object ToolsNotification {
     private suspend fun shizukuList(): List<McpNotification> {
         val app = AndroidMcpApp.instance
         val shizuku = app.container.shizuku
-        val provider: NotificationProvider = AndroidMcpApp.instance.container.notificationProvider
         val listOut = shizuku.runShell("cmd notification list")
         if (listOut.exitCode != 0) {
             throw IllegalStateException("cmd notification list 失败(${listOut.exitCode})")
@@ -304,7 +302,6 @@ internal object ToolsNotification {
 
     /** 副通道按 id 反查 key（重跑 cmd notification list，hash 匹配） */
     private fun shizukuKeyById(id: String): String? {
-        val provider: NotificationProvider = AndroidMcpApp.instance.container.notificationProvider
         val out: ShellResult = AndroidMcpApp.instance.container.shizuku
             .runShell("cmd notification list")
         return NotificationDumpParser.parseList(out.output)

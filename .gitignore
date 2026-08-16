@@ -9,3 +9,8 @@ captures/
 .DS_Store
 local.properties
 opencode.jsonc
+gradle/caches/
+gradle/daemon/
+gradle/native/
+gradle/wrapper/dists/
+gradle/gradle.properties

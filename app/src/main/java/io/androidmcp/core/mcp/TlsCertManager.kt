@@ -44,7 +44,23 @@ class TlsCertManager(context: Context) {
         }
     }
 
-    data class TlsMaterial(val keyStore: KeyStore, val alias: String, val password: CharArray)
+    data class TlsMaterial(val keyStore: KeyStore, val alias: String, val password: CharArray) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+            other as TlsMaterial
+            if (keyStore != other.keyStore) return false
+            if (alias != other.alias) return false
+            return password.contentEquals(other.password)
+        }
+
+        override fun hashCode(): Int {
+            var result = keyStore.hashCode()
+            result = 31 * result + alias.hashCode()
+            result = 31 * result + password.contentHashCode()
+            return result
+        }
+    }
 
     private val appContext = context.applicationContext
 

@@ -1,6 +1,7 @@
 package io.androidmcp.core.mcp
 
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 object IdleWait {
     fun isIdle(nowMs: Long, lastPublishAtMs: Long, windowMs: Long): Boolean =
@@ -12,7 +13,7 @@ object IdleWait {
         while (System.currentTimeMillis() - start < timeoutMs) {
             val now = System.currentTimeMillis()
             if (isIdle(now, lastPublishAt(), windowMs)) return true to (now - start)
-            delay(50)
+            delay(50.milliseconds)
         }
         val now = System.currentTimeMillis()
         return (isIdle(now, lastPublishAt(), windowMs)) to (now - start)

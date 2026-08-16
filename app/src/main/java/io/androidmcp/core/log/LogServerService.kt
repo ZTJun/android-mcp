@@ -12,7 +12,6 @@ import io.ktor.http.content.OutgoingContent
 import io.ktor.http.withCharset
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
-import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
@@ -32,6 +31,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -165,7 +165,7 @@ class LogServerService : Service() {
         super.onDestroy()
     }
 
-    private suspend fun startEngine() {
+    private fun startEngine() {
         engine?.stop(100, 500)
         engine = null
         val file = logFile
@@ -198,7 +198,7 @@ class LogServerService : Service() {
                                 var offset = file.length()
                                 val pending = StringBuilder()
                                 while (!channel.isClosedForWrite) {
-                                    delay(STREAM_POLL_MS)
+                                    delay(STREAM_POLL_MS.milliseconds)
                                     val len = file.length()
                                     if (len < offset) {
                                         offset = 0

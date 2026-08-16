@@ -9,8 +9,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -268,7 +270,7 @@ object UiTicker {
                 val tick = engine.currentTick()
                 val report = engine.collectDue(tick)
                 if (report.isEmpty) {
-                    delay(if (engine.subscriberCount == 0) IDLE_DELAY_MS else BUSY_DELAY_MS)
+                    delay((if (engine.subscriberCount == 0) IDLE_DELAY_MS else BUSY_DELAY_MS).milliseconds)
                     continue
                 }
                 for (spec in report.skipped) {
@@ -280,8 +282,8 @@ object UiTicker {
                     runSubscriber(spec, tick)
                 }
                 // 合并保留已注销订阅者的最后指标（调试页需要查看非当前页面订阅者的最近值）
-                _metrics.value = _metrics.value + engine.metrics()
-                delay(BUSY_DELAY_MS)
+                _metrics.update { it + engine.metrics() }
+                delay(BUSY_DELAY_MS.milliseconds)
             }
         }
     }
@@ -337,7 +339,7 @@ object UiTicker {
     private suspend fun executeWithBudget(spec: SubscriberSpec, tick: Long): RunOutcome {
         val start = System.nanoTime()
         var failed = false
-        val timedOut = withTimeoutOrNull(SUBSCRIBER_BUDGET_MS) {
+        val timedOut = withTimeoutOrNull(SUBSCRIBER_BUDGET_MS.milliseconds) {
             try {
                 spec.block(tick)
             } catch (e: CancellationException) {

@@ -8,13 +8,12 @@ class BuildDebouncerTest {
 
     private class FakeClock {
         var now: Long = 0L
-        val clock: () -> Long = { now }
     }
 
     @Test
     fun `not due before settle window elapses`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 1_000
         debouncer.schedule(clock.now)
         clock.now = 1_199
@@ -26,7 +25,7 @@ class BuildDebouncerTest {
     @Test
     fun `repeated schedule resets settle window`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 1_000
         debouncer.schedule(clock.now)
         clock.now = 1_100
@@ -42,7 +41,7 @@ class BuildDebouncerTest {
     @Test
     fun `due fires only once per settle window`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 1_000
         debouncer.schedule(clock.now)
         clock.now = 1_250
@@ -56,7 +55,7 @@ class BuildDebouncerTest {
     @Test
     fun `schedule after consumed window re-arms`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 1_000
         debouncer.schedule(clock.now)
         clock.now = 1_250
@@ -72,7 +71,7 @@ class BuildDebouncerTest {
     @Test
     fun `reset clears pending schedule`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 1_000
         debouncer.schedule(clock.now)
         debouncer.reset()
@@ -83,7 +82,7 @@ class BuildDebouncerTest {
     @Test
     fun `no schedule means never due`() {
         val clock = FakeClock()
-        val debouncer = BuildDebouncer(settleMs = 200, clock = clock.clock)
+        val debouncer = BuildDebouncer(settleMs = 200)
         clock.now = 5_000
         assertFalse(debouncer.isDue(clock.now))
         debouncer.reset()

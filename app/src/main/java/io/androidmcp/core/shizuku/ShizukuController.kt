@@ -182,10 +182,10 @@ class ShizukuController(
     override suspend fun pinch(scale: Float, centerX: Int, centerY: Int, durationMs: Long): Unit = withContext(Dispatchers.IO) {
         require(scale > 0f && scale != 1f) { "scale 需为正数且不等于 1（<1 捏合，>1 张开）" }
         val spread = 300
-        val from1x = centerX - spread; val from1y = centerY
-        val from2x = centerX + spread; val from2y = centerY
+        val from1x = centerX - spread
+        val from2x = centerX + spread
         val to1x = centerX - (spread * scale).toInt(); val to2x = centerX + (spread * scale).toInt()
-        runChecked("input swipe $from1x $from1y $to1x $centerY $durationMs & input swipe $from2x $from2y $to2x $centerY $durationMs; wait")
+        runChecked("input swipe $from1x $centerY $to1x $centerY $durationMs & input swipe $from2x $centerY $to2x $centerY $durationMs; wait")
     }
 
     override suspend fun netUsage(): NetUsage = withContext(Dispatchers.IO) {

@@ -74,6 +74,14 @@ android {
         // AGP 8.7 lint 与 Kotlin 2.4 UAST 存在 IncompatibleClassChangeError（lintVitalAnalyzeRelease
         // 内部崩溃，工具链 bug）。版本锁定约束下禁用 release 构建的 lintVital，debug lint 不受影响
         checkReleaseBuilds = false
+        // TODO(临时): Compose runtime 检测器与 Kotlin 2.4 analysis API 不兼容（IncompatibleClassChangeError），
+        // 只跑 NewApi 检查，分析完还原
+        disable += listOf(
+            "FrequentlyChangingValue",
+            "RememberInComposition",
+            "NullSafeMutableLiveData",
+            "AutoboxingStateCreation",
+        )
     }
 
     splits {

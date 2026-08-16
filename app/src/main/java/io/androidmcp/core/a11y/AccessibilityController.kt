@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -139,7 +140,7 @@ class AccessibilityController(
 
     override suspend fun screenshot(): ByteArray = screenshotMutex.withLock {
         val remaining = SCREENSHOT_MIN_INTERVAL_MS - (SystemClock.uptimeMillis() - lastScreenshotAt)
-        if (remaining > 0) delay(remaining)
+        if (remaining > 0) delay(remaining.milliseconds)
         try {
             val result = withService { service ->
                 val latch = CountDownLatch(1)

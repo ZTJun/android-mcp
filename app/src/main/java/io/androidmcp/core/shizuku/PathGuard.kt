@@ -1,6 +1,10 @@
 package io.androidmcp.core.shizuku
 
+import android.annotation.SuppressLint
+
 object PathGuard {
+    // 白名单按 shell uid 的字面路径设计，故意硬编码三前缀（Environment API 会产出不同形式）
+    @SuppressLint("SdCardPath")
     val allowPrefixes: List<String> = listOf(
         "/sdcard/", "/storage/emulated/0/", "/data/local/tmp/",
     )

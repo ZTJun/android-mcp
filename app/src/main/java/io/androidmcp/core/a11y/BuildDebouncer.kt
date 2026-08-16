@@ -2,11 +2,10 @@ package io.androidmcp.core.a11y
 
 /**
  * 防抖调度器：连续 [schedule] 重置静默窗口，窗口结束（[isDue] 判定）后只允许一次建树。
- * 纯逻辑、无 Android 依赖（JVM 可测，时钟可注入）。
+ * 纯逻辑、无 Android 依赖（JVM 可测，时间显式传入）。
  */
 class BuildDebouncer(
     private val settleMs: Long,
-    private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
     private var pendingSince: Long? = null

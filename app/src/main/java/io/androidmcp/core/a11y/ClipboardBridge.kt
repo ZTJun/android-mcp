@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 /** 剪贴板两段式读取：直读（有焦点/默认 IME 时有效）→ 可聚焦 overlay 窗口重试（cliprelay 方案） */
 class ClipboardBridge(private val serviceProvider: () -> McpAccessibilityService?) {
@@ -54,7 +55,7 @@ class ClipboardBridge(private val serviceProvider: () -> McpAccessibilityService
         try {
             wm.addView(view, params)
             view.requestFocus()
-            delay(120)
+            delay(120.milliseconds)
             return (readDirect() ?: null) to "focus-window"
         } catch (e: CancellationException) {
             throw e

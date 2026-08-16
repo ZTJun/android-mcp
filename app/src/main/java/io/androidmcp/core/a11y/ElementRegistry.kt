@@ -36,7 +36,7 @@ class ElementRegistry {
 
     fun publish(snapshot: Snapshot) {
         _latest.value = snapshot
-        _version.value = _version.value + 1
+        _version.value++
         lastPublishAt = System.currentTimeMillis()
     }
 

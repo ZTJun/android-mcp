@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import androidx.core.graphics.scale
 import io.androidmcp.core.model.Snapshot
 import io.androidmcp.core.model.UiNode
 import java.io.ByteArrayOutputStream
@@ -23,7 +24,7 @@ object ScreenshotProcessor {
         val bitmap = if (scale == 100) {
             source.copy(Bitmap.Config.ARGB_8888, true)
         } else {
-            Bitmap.createScaledBitmap(source, targetW, targetH, true)
+            source.scale(targetW, targetH, true)
         }
         val canvas = Canvas(bitmap)
         if (annotated && snapshot?.root != null) {

@@ -1,12 +1,14 @@
 package io.androidmcp.core.mcp
 
 import io.androidmcp.core.a11y.ElementRegistry
+import io.androidmcp.core.model.Bounds
 import io.androidmcp.core.model.UiNode
 import io.androidmcp.core.router.ChannelRouter
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 
 object WaitForElement {
@@ -56,11 +58,10 @@ object WaitForElement {
         val reserve = minOf(1000L, timeoutMs / 2)
         val eventBudget = if (streamAlive) timeoutMs - reserve else 0
         val eventDriven = if (streamAlive && eventBudget > 0) {
-            withTimeoutOrNull(eventBudget) {
+            withTimeoutOrNull(eventBudget.milliseconds) {
                 registry.live
                     .filter { it.timestamp > 0 }
-                    .map { matchesSnapshot(it.root) }
-                    .filter { it != null }
+                    .mapNotNull { matchesSnapshot(it.root) }
                     .first()
             }
         } else null
@@ -81,17 +82,17 @@ object WaitForElement {
             if (node != null) return if (appear) true to node else true to null
             val left = deadline - System.currentTimeMillis()
             if (left <= 0) break
-            delay(minOf(500, left))
+            delay(minOf(500, left).milliseconds)
         }
         return false to null
     }
 }
 
 /** 内部占位：消失条件命中时表示"元素已消失" */
-private val MARKER = io.androidmcp.core.model.UiNode(
+private val MARKER = UiNode(
     id = Long.MIN_VALUE,
     role = "MARKER",
-    bounds = io.androidmcp.core.model.Bounds(0, 0, 0, 0),
+    bounds = Bounds(0, 0, 0, 0),
 )
 
 /** 事件流活性阈值：超过该时长无 publish 即视为流停止（5s，远大于事件合并周期 100ms） */

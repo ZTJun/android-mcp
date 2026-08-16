@@ -1,7 +1,5 @@
 package io.androidmcp.core.mcp.tools
 
-import io.androidmcp.core.model.UiNode
-import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.ChannelRouter
 import io.modelcontextprotocol.kotlin.sdk.types.ImageContent
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent

@@ -13,7 +13,6 @@ import io.androidmcp.core.model.AppNetUsage
 import io.androidmcp.core.router.Operation
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
