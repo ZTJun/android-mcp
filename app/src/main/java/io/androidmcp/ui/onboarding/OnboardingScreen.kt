@@ -1,6 +1,7 @@
 package io.androidmcp.ui.onboarding
 
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,12 +52,16 @@ fun OnboardingScreen(app: AppContainer) {
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
-    val hasNotificationPermission = remember {
-        android.os.Build.VERSION.SDK_INT < 33 ||
+    val isNotificationEnabled = remember {
+        if (Build.VERSION.SDK_INT >= 33) {
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context,
                 android.Manifest.permission.POST_NOTIFICATIONS,
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            // API 33 以下（31/32）：检查通知是否被系统全局关闭
+            androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
     }
 
     fun next() { if (step < STEP_COUNT) step++ }
@@ -156,8 +161,16 @@ fun OnboardingScreen(app: AppContainer) {
                     }) { Text("生成令牌") }
                 } else {
                     Button(onClick = {
-                        if (!hasNotificationPermission && android.os.Build.VERSION.SDK_INT >= 33) {
-                            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        if (!isNotificationEnabled) {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                // API 33 以下：引导至应用通知设置页手动开启
+                                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                }
+                                context.startActivity(intent)
+                            }
                         }
                         complete()
                     }) { Text("完成") }
