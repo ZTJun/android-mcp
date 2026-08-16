@@ -8,6 +8,7 @@ import io.androidmcp.core.mcp.ToolArgs
 import io.androidmcp.core.mcp.ToolDefinition
 import io.androidmcp.core.mcp.WaitForElement
 import io.androidmcp.core.model.Snapshot
+import io.androidmcp.core.model.SnapshotFilter
 import io.androidmcp.core.model.UiNode
 import io.androidmcp.core.router.Operation
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -26,10 +27,22 @@ internal object ToolsCore {
             name = "take_snapshot",
             description = "获取当前 UI 嵌套树快照（JSON），节点含 id/text/bounds/children，id 可用于后续点击",
             operation = Operation.SNAPSHOT,
-            schema = ToolKit.schemaOf(buildJsonObject { put("channel", ToolKit.channelProp) }, emptyList()),
+            schema = ToolKit.schemaOf(
+                buildJsonObject {
+                    put("channel", ToolKit.channelProp)
+                    put("focusedOnly", ToolKit.boolProp("仅返回根→焦点节点路径链（默认 false）"))
+                    put("depthLimit", ToolKit.intProp("限制树最大深度，0 = 不限制（默认 0）"))
+                },
+                emptyList(),
+            ),
         ) { router, args ->
             val snap = router.snapshot(forced = ToolArgs.channel(args))
-            CallToolResult(content = listOf(ToolKit.text(json.encodeToString(Snapshot.serializer(), snap))))
+            val filtered = SnapshotFilter.filter(
+                snap,
+                focusedOnly = ToolArgs.bool(args, "focusedOnly") ?: false,
+                depthLimit = ToolArgs.int(args, "depthLimit") ?: 0,
+            )
+            CallToolResult(content = listOf(ToolKit.text(json.encodeToString(Snapshot.serializer(), filtered))))
         },
 
         ToolDefinition(

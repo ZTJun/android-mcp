@@ -1,6 +1,7 @@
 package io.androidmcp.core.mcp
 
 import io.androidmcp.core.mcp.tools.ToolsCore
+import io.androidmcp.core.mcp.tools.ToolsQuery
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.ChannelRouter
 import io.androidmcp.core.router.Operation
@@ -61,7 +62,7 @@ data class ToolDefinition(
 object ToolDefinitions {
     fun all(): List<ToolDefinition> = listOf(
         *ToolsCore.list.toTypedArray(),
-        // T7-T10 追加：*ToolsQuery.list.toTypedArray(), 等
+        *ToolsQuery.list.toTypedArray(),
     )
 }
 
