@@ -3,11 +3,18 @@ package io.androidmcp.core.router
 import android.os.SystemClock
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 对启用的通道逐操作并行压测，N=5 取中位数（ms），结果持久化。
+ * 对启用的通道逐操作串行压测，N=5 取中位数（ms），结果持久化。
  * 基准点位：屏幕顶部状态栏中央 (w/2, 5)——通常为惰性区域，仅用于延迟对比。
  */
 class BenchmarkRunner(
@@ -18,6 +25,34 @@ class BenchmarkRunner(
     private val rounds = 5
 
     private val readOnlyOperations = setOf(Operation.SNAPSHOT, Operation.SCREENSHOT)
+
+    /** 运行状态与最近一次全败标记：供 UI 订阅（切 Tab 不丢运行态） */
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    private val _lastRunFailed = MutableStateFlow(false)
+    val lastRunFailed: StateFlow<Boolean> = _lastRunFailed.asStateFlow()
+
+    /** app 级 scope：基准运行独立于 UI 组合生命周期（切 Tab 不中断） */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** UI 手动触发入口（非阻塞）；自动基准与测试均经 [run] 内核 */
+    fun start() {
+        if (_running.value) return
+        scope.launch {
+            _running.value = true
+            try {
+                run()
+                AppLogger.log("INFO", "Benchmark", "benchmark completed")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
+            } finally {
+                _running.value = false
+            }
+        }
+    }
 
     /** 自动基准：仅只读操作，无副作用；结果持久化 */
     suspend fun run(): Map<Operation, Map<Channel, Long>> =
@@ -35,6 +70,7 @@ class BenchmarkRunner(
             ordered.map { op -> op to benchmarkOperation(op) }.toMap()
         }
         settings.setBenchmarkResults(results)
+        _lastRunFailed.value = results.values.all { it.isEmpty() }
         val summary = results.mapNotNull { (op, byCh) ->
             byCh.entries.joinToString { (ch, ms) -> "${ch.name}=${ms}ms" }
                 .takeIf { it.isNotBlank() }?.let { "${op.name}: $it" }
@@ -57,7 +93,7 @@ class BenchmarkRunner(
                 val t0 = SystemClock.elapsedRealtime()
                 runBenchOp(op, channel)
                 times += SystemClock.elapsedRealtime() - t0
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLogger.log("WARN", "Benchmark", "${op.name}/${channel.name} 失败: ${e.message}")

@@ -1,7 +1,6 @@
 package io.androidmcp
 
 import android.app.Application
-import android.os.Process
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.mcp.TlsCertManager
@@ -22,8 +21,8 @@ class AndroidMcpApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // :log 等子进程不初始化 container（myProcessName 在旧 API 可能为 null，兜底按主进程处理）
-        val processName = Process.myProcessName() ?: packageName
+        // :log 等子进程不初始化 container（getProcessName 可能为 null，兜底按主进程处理）
+        val processName = getProcessName() ?: packageName
         if (processName != packageName) return
         instance = this
         AppLogger.init(this)
@@ -44,7 +43,10 @@ class AndroidMcpApp : Application() {
                 }
                 true
             }
-            if (bothReady == true && container.settings.benchmarkResults.first().isEmpty()) {
+            if (bothReady == true &&
+                container.settings.benchmarkResults.first().isEmpty() &&
+                container.settings.featureMatrix.first().values.any { it.isNotEmpty() }
+            ) {
                 AppLogger.log("INFO", "Startup", "running initial benchmark")
                 container.benchmark.run()
             } else if (bothReady != true) {

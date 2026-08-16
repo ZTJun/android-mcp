@@ -279,8 +279,8 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
     suspend fun hasAnyChannel(operation: Operation): Boolean =
         enabledChannels(operation).isNotEmpty()
 
-    fun defaultMatrix(): Map<Operation, Set<Channel>> =
-        Operation.entries.associateWith { it.supportedChannels }
+    /** 默认不启用任何通道：授权未到位时不得显示为已启用（由用户显式勾选） */
+    fun defaultMatrix(): Map<Operation, Set<Channel>> = emptyMap()
 
     fun generateToken(): String {
         val chars = "0123456789abcdef"
