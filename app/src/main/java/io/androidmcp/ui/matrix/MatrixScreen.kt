@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.di.AppContainer
@@ -58,7 +60,10 @@ fun MatrixScreen(
             item {
                 Text(
                     "勾选启用的通道实现\n均不勾选则该功能不暴露为 MCP 工具",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
                 )
             }
             item {
@@ -66,9 +71,10 @@ fun MatrixScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("功能", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Text("a11y", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
-                    Text("shizuku", Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
+                    val headerStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                    Text("功能", Modifier.weight(1f), style = headerStyle)
+                    Text("a11y", Modifier.width(72.dp), style = headerStyle, textAlign = TextAlign.Center)
+                    Text("Shizuku", Modifier.width(72.dp), style = headerStyle, textAlign = TextAlign.Center)
                 }
             }
             items(Operation.entries) { op ->
