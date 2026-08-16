@@ -57,7 +57,9 @@
 ## 4. 产物校验
 
 - Release 资产固定为两个：`android-mcp-v<tag>.apk` 与同名 `.sha256` 文件。
-- 校验命令：`shasum -a 256 android-mcp-v<tag>.apk`，与 Release 页面文件比对。
+- 校验命令：下载 APK 后执行 `shasum -a 256 android-mcp-v<tag>.apk`，与 Release
+  页面同名 `.sha256` 文件比对。校验和用于验证**下载完整性**，不是构建可复现性
+  （签名 APK 含签名时间戳，两次构建的字节不同属正常）。
 
 ## 5. 失败与回滚
 
