@@ -32,14 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.net.toUri
 import io.androidmcp.core.a11y.A11yGuidance
 import io.androidmcp.core.a11y.A11yStatus
 import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.shizuku.ShizukuStatus
@@ -228,65 +231,61 @@ private fun BenchmarkCard(app: AppContainer) {
     val lastRunFailed by app.benchmark.lastRunFailed.collectAsStateWithLifecycle()
     val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = app.settings.featureMatrix.value)
     val anyChannelEnabled = matrix.values.any { it.isNotEmpty() }
+    // 定稿字号：标题 22/500、按钮 16/600、表头 15/500、数据 13/400
+    val cardTitleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    val cardButtonStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    val cardHeaderStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp)
+    val cardDataStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
 
     FilledCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    McpIcons.Speed,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.size(8.dp))
-                Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text("通道延迟基准", Modifier.weight(1f), style = cardTitleStyle)
                 Button(enabled = !running && anyChannelEnabled, onClick = { app.benchmark.start() }) {
                     Text(
-                        when {
-                            running -> "测试中…"
-                            benchmark.isEmpty() -> "测试"
-                            else -> "重新测试"
-                        },
+                        if (running) "测试中" else "测试",
+                        style = cardButtonStyle,
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("操作", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("操作", Modifier.weight(1f), style = cardHeaderStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "a11y",
                     Modifier.width(64.dp),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = cardHeaderStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
                 )
                 Text(
                     "shizuku",
                     Modifier.width(64.dp),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = cardHeaderStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
                 )
             }
+            Spacer(Modifier.height(4.dp))
             // 只读基准固定两行，缺数据显示 "-"：未测过时也有可见结构
             listOf(Operation.SNAPSHOT, Operation.SCREENSHOT).forEach { op ->
                 val byChannel = benchmark[op] ?: emptyMap()
-                Row(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(
                         operationLabels[op] ?: op.name,
                         Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = cardDataStyle,
                     )
                     Text(
                         byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
                         Modifier.width(64.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = cardDataStyle,
                         textAlign = TextAlign.End,
                     )
                     Text(
                         byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
                         Modifier.width(64.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = cardDataStyle,
                         textAlign = TextAlign.End,
                     )
                 }
@@ -295,7 +294,7 @@ private fun BenchmarkCard(app: AppContainer) {
                 !anyChannelEnabled -> "请先在功能页启用至少一个通道"
                 benchmark.isEmpty() && lastRunFailed -> "上次测试所有通道均失败，请到日志页查看原因"
                 benchmark.isEmpty() -> "点击测试测量各通道延迟"
-                else -> null
+                else -> "数值为最近一次测试结果"
             }
             if (caption != null) {
                 Spacer(Modifier.height(8.dp))
