@@ -43,5 +43,5 @@ python3 scripts/mcp.py call type_text '{"text":"你好，手机","channel":"acce
 ```
 未聚焦输入框时（a11y 通道）错误示例：
 ```json
-{"error":"未找到可输入目标（请先点击输入框聚焦，或指定 elementId）"}
+{"error":"所有通道均失败: TYPE_TEXT (未找到可输入目标（请先点击输入框聚焦，或指定 elementId）)"}
 ```

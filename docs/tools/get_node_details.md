@@ -28,7 +28,7 @@
   "children": []
 }
 ```
-- 字段全集：`id/role/text/contentDesc/resourceId/clickable/focused/selected/enabled/visible/bounds/children`
+- 字段全集：`id/role/text/contentDesc/resourceId/clickable/focused/selected/enabled/visible/bounds/children`（null 字段与空 children 数组省略）
 - 序列化行为：值为 null 的字段在 JSON 中省略（如上述 `text` 为 null 时无 `"text"` 键）
 - 元素不存在报：`元素 <id> 不存在（请先 take_snapshot 获取最新树）`
 

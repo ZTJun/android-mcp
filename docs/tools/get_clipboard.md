@@ -19,7 +19,7 @@
 }
 ```
 - `text`：剪贴板文本；读不到为 null
-- `source` 三态：
+- `source` 三态（direct 需 App 进程持有窗口焦点，MCP server 通常后台运行，实测多为 focus-window）：
   - `direct` —— 直读成功（App/无障碍窗口有焦点时典型）
   - `focus-window` —— 直读被拒，经可聚焦 overlay 窗口重试成功
   - `denied-or-empty` —— 两种路径都失败（被拒或剪贴板为空，二者无法区分）

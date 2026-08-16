@@ -35,7 +35,7 @@
   }
 }
 ```
-- `root` 为整棵 UiNode 树（递归含 children）；值为 null 的字段在 JSON 中省略（例如无焦点节点时整个 `"root"` 键不出现）
+- `root` 为整棵 UiNode 树（递归含 children）；值为 null 的字段与**空 children 数组**在 JSON 中省略（例如无焦点节点时整个 `"root"` 键不出现；叶子节点的 `children` 键不输出）
 - 节点 `id` 为稳定 ID（windowId 高 32 位 | path 哈希低 32 位，恒 <2^53，JS 安全），可直接用于 `tap` 的 `elementId`
 - `focusedOnly=true`：输出 根→焦点 的链式树——每层仅 focused 分支、祖先节点被标记 `focused=true`、焦点节点保留完整子树；树中无焦点节点时 `root` 为 null
 - `depthLimit` 与 `focusedOnly` 组合时先取焦点链再做深度裁剪

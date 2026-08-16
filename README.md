@@ -223,7 +223,7 @@ python3 scripts/mcp.py press home
 ./gradlew :app:assembleDebug
 ```
 
-代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。每个 MCP 工具的功能/参数/用例见 `docs/tools/<工具名>.md`，权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
+代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（服务启动→请求→路由→应答全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。每个 MCP 工具的功能/参数/用例见 `docs/tools/<工具名>.md`（模板 `docs/tools/SAMPLE.md`），权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
 
 ## 已知限制
 
