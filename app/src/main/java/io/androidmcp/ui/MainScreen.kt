@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.provider.Settings
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.service.McpServerLauncher
 import io.androidmcp.ui.device.DeviceScreen
@@ -75,6 +77,13 @@ fun MainScreen(app: AppContainer) {
 
     // 全部 Tab 统一 AppBar；设置页子页自带 TopAppBar 时隐藏顶层（避免双 AppBar）
     val showTopBar = !(selected == 4 && (settingsShowTickerDebug || settingsShowAbout))
+
+    val onNavigateToNotificationAccess = {
+        context.startActivity(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -126,10 +135,10 @@ fun MainScreen(app: AppContainer) {
                 },
                 label = "tab-switch",
             ) { tab ->
-                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 })
+                TabContent(tab, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 }, onNavigateToNotificationAccess = onNavigateToNotificationAccess)
             }
         } else {
-            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 })
+            TabContent(selected, contentModifier, app, logLineChoice, { logLineChoice = it }, logCustomInput, { logCustomInput = it }, logAutoRefresh, { logAutoRefresh = it }, logRefreshTick, settingsShowTickerDebug, { settingsShowTickerDebug = it }, settingsShowAbout, { settingsShowAbout = it }, onNavigateToDevice = { selected = 1 }, onNavigateToNotificationAccess = onNavigateToNotificationAccess)
         }
     }
 }
@@ -151,11 +160,12 @@ private fun TabContent(
     settingsShowAbout: Boolean,
     onSettingsShowAboutChange: (Boolean) -> Unit,
     onNavigateToDevice: () -> Unit,
+    onNavigateToNotificationAccess: () -> Unit,
 ) {
     when (selected) {
         0 -> ServerScreen(app, modifier)
         1 -> DeviceScreen(app, modifier)
-        2 -> MatrixScreen(app, modifier, onNavigateToDevice)
+        2 -> MatrixScreen(app, modifier, onNavigateToDevice, onNavigateToNotificationAccess)
         3 -> LogsScreen(app, modifier, logLineChoice, onLogLineChoiceChange, logCustomInput, onLogCustomInputChange, logAutoRefresh, onLogAutoRefreshChange, logRefreshTick)
         else -> SettingsScreen(app, modifier, settingsShowTickerDebug, onSettingsShowTickerDebugChange, settingsShowAbout, onSettingsShowAboutChange)
     }

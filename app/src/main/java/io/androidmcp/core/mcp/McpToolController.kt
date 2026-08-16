@@ -1,7 +1,9 @@
 package io.androidmcp.core.mcp
 
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.notification.NotificationProvider
 import io.androidmcp.core.router.ChannelRouter
+import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -9,6 +11,11 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -22,9 +29,22 @@ import kotlinx.serialization.json.put
 class McpToolController(
     private val router: ChannelRouter,
     private val settings: SettingsRepository,
+    private val notificationProvider: NotificationProvider,
 ) {
 
     private val definitions = ToolDefinitions.all()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        // NLS 授权状态变化也影响 NOTIFICATIONS 工具注册（矩阵无关的注册条件）
+        scope.launch {
+            notificationProvider.listenerGranted.drop(1).collect {
+                AppLogger.log("INFO", "Mcp", "notification listener grant changed: $it")
+                syncTools()
+            }
+        }
+    }
 
     val server = Server(
         serverInfo = Implementation(name = "android-mcp", version = "0.1.0"),
@@ -39,7 +59,15 @@ class McpToolController(
 
     /** 按当前矩阵同步工具列表；幂等 */
     suspend fun syncTools() {
-        val desired = definitions.filter { it.operation == null || settings.hasAnyChannel(it.operation) }
+        val desired = definitions.filter { def ->
+            when {
+                def.operation == null -> true
+                // NOTIFICATIONS 特殊分支：NLS 已授权（主通道）或矩阵启用 shizuku 副通道
+                def.operation == Operation.NOTIFICATIONS ->
+                    notificationProvider.listenerGranted.value || settings.hasAnyChannel(def.operation)
+                else -> settings.hasAnyChannel(def.operation)
+            }
+        }
         val desiredNames = desired.map { it.name }.toSet()
 
         val removed = registeredNames - desiredNames

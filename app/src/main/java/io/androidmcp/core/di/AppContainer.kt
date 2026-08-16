@@ -6,6 +6,7 @@ import io.androidmcp.core.a11y.ElementRegistry
 import io.androidmcp.core.mcp.McpHttpServer
 import io.androidmcp.core.mcp.McpToolController
 import io.androidmcp.core.mcp.TlsCertManager
+import io.androidmcp.core.notification.NotificationProvider
 import io.androidmcp.core.router.BenchmarkRunner
 import io.androidmcp.core.router.ChannelRouter
 import io.androidmcp.core.settings.SettingsRepository
@@ -22,7 +23,8 @@ class AppContainer(context: Context) {
 
     val router = ChannelRouter(a11yController, shizukuController, settings)
     val benchmark = BenchmarkRunner(router, settings)
-    val toolController = McpToolController(router, settings)
+    val notificationProvider = NotificationProvider(context.applicationContext)
+    val toolController = McpToolController(router, settings, notificationProvider)
     val tlsCert = TlsCertManager(context.applicationContext)
     val httpServer = McpHttpServer(toolController, settings, tlsCert)
 

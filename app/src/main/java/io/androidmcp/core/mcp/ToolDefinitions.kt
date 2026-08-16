@@ -4,6 +4,7 @@ import io.androidmcp.core.mcp.tools.ToolsCore
 import io.androidmcp.core.mcp.tools.ToolsFile
 import io.androidmcp.core.mcp.tools.ToolsGesture
 import io.androidmcp.core.mcp.tools.ToolsNetwork
+import io.androidmcp.core.mcp.tools.ToolsNotification
 import io.androidmcp.core.mcp.tools.ToolsQuery
 import io.androidmcp.core.mcp.tools.ToolsSystem
 import io.androidmcp.core.router.Channel
@@ -71,6 +72,7 @@ object ToolDefinitions {
         *ToolsGesture.list.toTypedArray(),
         *ToolsFile.list.toTypedArray(),
         *ToolsNetwork.list.toTypedArray(),
+        *ToolsNotification.list.toTypedArray(),
     )
 }
 

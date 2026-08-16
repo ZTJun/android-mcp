@@ -1,5 +1,6 @@
 package io.androidmcp.ui.matrix
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,11 +39,13 @@ fun MatrixScreen(
     app: AppContainer,
     modifier: Modifier = Modifier,
     onNavigateToDevice: () -> Unit,
+    onNavigateToNotificationAccess: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
     val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
+    val listenerGranted by app.notificationProvider.listenerGranted.collectAsStateWithLifecycle()
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -80,27 +83,44 @@ fun MatrixScreen(
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Checkbox(
-                        checked = Channel.ACCESSIBILITY in enabled,
-                        enabled = Channel.ACCESSIBILITY in op.supportedChannels,
-                        onCheckedChange = { checked ->
-                            if (!checked || a11yConnected) {
-                                scope.launch {
-                                    app.settings.setEnabled(op, Channel.ACCESSIBILITY, checked)
-                                    AppLogger.log("INFO", "Features", "${op.name} a11y=$checked")
+                    if (op == Operation.NOTIFICATIONS) {
+                        // 特殊行：a11y 列 = NLS 授权状态（不可编辑，点击跳系统通知使用权设置）
+                        Row(
+                            Modifier
+                                .width(72.dp)
+                                .clickable { onNavigateToNotificationAccess() },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = listenerGranted,
+                                enabled = false,
+                                onCheckedChange = null,
+                                modifier = Modifier.width(72.dp),
+                            )
+                        }
+                    } else {
+                        Checkbox(
+                            checked = Channel.ACCESSIBILITY in enabled,
+                            enabled = Channel.ACCESSIBILITY in op.supportedChannels,
+                            onCheckedChange = { checked ->
+                                if (!checked || a11yConnected) {
+                                    scope.launch {
+                                        app.settings.setEnabled(op, Channel.ACCESSIBILITY, checked)
+                                        AppLogger.log("INFO", "Features", "${op.name} a11y=$checked")
+                                    }
+                                } else {
+                                    scope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "辅助功能未开启，无法启用该通道",
+                                            actionLabel = "去开启",
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) onNavigateToDevice()
+                                    }
                                 }
-                            } else {
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "辅助功能未开启，无法启用该通道",
-                                        actionLabel = "去开启",
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) onNavigateToDevice()
-                                }
-                            }
-                        },
-                        modifier = Modifier.width(72.dp),
-                    )
+                            },
+                            modifier = Modifier.width(72.dp),
+                        )
+                    }
                     Checkbox(
                         checked = Channel.SHIZUKU in enabled,
                         enabled = Channel.SHIZUKU in op.supportedChannels,
