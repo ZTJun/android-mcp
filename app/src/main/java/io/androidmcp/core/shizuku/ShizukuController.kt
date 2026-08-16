@@ -152,7 +152,10 @@ class ShizukuController(
         require(content.encodeToByteArray().size <= 65_536) { "内容超过 64KB 上限" }
         val safe = guard(path)
         val op = if (append) ">>" else ">"
-        runChecked("mkdir -p '${safe.substringBeforeLast('/')}' && printf '%s' '${content.replace("'", "'\\''")}' $op '$safe'")
+        // 内容经 base64 管道落盘：兼容换行/引号/任意字节，且命令恒为单行
+        // （持久 shell 仅支持单行命令，printf '%s' 直塞含换行内容会触发限制）
+        val b64 = Base64.encodeToString(content.encodeToByteArray(), Base64.NO_WRAP)
+        runChecked("mkdir -p '${safe.substringBeforeLast('/')}' && echo '$b64' | base64 -d $op '$safe'")
     }
 
     override suspend fun deleteFile(path: String): Unit = withContext(Dispatchers.IO) {
