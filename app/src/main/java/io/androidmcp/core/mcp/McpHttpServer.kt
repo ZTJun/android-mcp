@@ -2,6 +2,7 @@ package io.androidmcp.core.mcp
 
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.core.tick.UiTicker
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -9,9 +10,11 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
+import io.ktor.server.application.isHandled
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.engine.sslConnector
+import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
 import io.ktor.server.plugins.cors.routing.CORS
@@ -22,12 +25,14 @@ import io.ktor.server.response.respond
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
 import io.netty.handler.ssl.SslHandler
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -40,6 +45,17 @@ class McpHttpServer(
 
     private val _running = MutableStateFlow(false)
     val running = _running.asStateFlow()
+
+    /** /mcp SSE 流连接数（GET 建流到响应结束）；客户端断连由 finally 保证递减 */
+    private val sseConnections = AtomicInteger(0)
+    private val _sseConnectionCount = MutableStateFlow(0)
+    val sseConnectionCount: StateFlow<Int> = _sseConnectionCount.asStateFlow()
+
+    init {
+        UiTicker.register("mcp-sse-connections", 200) {  // 2s
+            _sseConnectionCount.value = sseConnections.get()
+        }
+    }
 
     private var engines: List<EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>> = emptyList()
 
@@ -209,6 +225,36 @@ class McpHttpServer(
                 call.respond(HttpStatusCode.Unauthorized, """{"error":"unauthorized"}""")
             }
         }
+        // 会话上限 + SSE 计数（auth 拦截之后；isHandled 为 true 表示 401 已提交，直接跳过）
+        intercept(ApplicationCallPipeline.Setup) {
+            if (call.request.path() != "/mcp") return@intercept
+            if (call.isHandled) return@intercept
+
+            // 新会话（无 Mcp-Session-Id 头）且会话数已满 → 429；既有会话（带 Session 头）与 DELETE 不受影响
+            if (call.request.httpMethod == HttpMethod.Post &&
+                call.request.header("Mcp-Session-Id") == null &&
+                toolController.server.sessions.size >= sessionLimit()
+            ) {
+                call.respond(HttpStatusCode.TooManyRequests, """{"error":"session limit reached"}""")
+                return@intercept
+            }
+
+            if (call.request.httpMethod == HttpMethod.Get) {
+                sseConnections.incrementAndGet()
+                try {
+                    proceed()
+                } finally {
+                    sseConnections.decrementAndGet()
+                }
+            } else {
+                proceed()
+            }
+        }
+        // 客户端断连即取消调用：SSE 流断开时 SDK handler 依赖取消传播才返回，
+        // 否则 GET /mcp 的 proceed() 永不返回、SSE 计数只增不减
+        install(HttpRequestLifecycle) {
+            cancelCallOnClose = true
+        }
         install(CORS) {
             anyHost()
             allowMethod(HttpMethod.Options)
@@ -229,4 +275,6 @@ class McpHttpServer(
             toolController.server
         }
     }
+
+    private suspend fun sessionLimit(): Int = settings.maxSessions.first()
 }

@@ -46,6 +46,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val TLS_PORT = intPreferencesKey("tls_port")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val UI_ANIMATIONS = booleanPreferencesKey("ui_animations")
+        val MAX_SESSIONS = intPreferencesKey("max_sessions")
     }
 
     companion object {
@@ -54,6 +55,9 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         const val DEFAULT_LOGS_INTERVAL_MS = 5000
         const val DEFAULT_DEVICE_INTERVAL_MS = 2000
         const val DEFAULT_TLS_PORT = 8443
+        const val DEFAULT_MAX_SESSIONS = 8
+        const val MIN_MAX_SESSIONS = 1
+        const val MAX_MAX_SESSIONS = 32
     }
 
     val onboardingComplete: Flow<Boolean> =
@@ -137,6 +141,11 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     val uiAnimations: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.UI_ANIMATIONS] ?: false }.distinctUntilChanged()
+
+    val maxSessions: Flow<Int> =
+        context.dataStore.data
+            .map { (it[Keys.MAX_SESSIONS] ?: DEFAULT_MAX_SESSIONS).coerceIn(MIN_MAX_SESSIONS, MAX_MAX_SESSIONS) }
+            .distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -245,6 +254,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setUiAnimations(enabled: Boolean) {
         context.dataStore.edit { it[Keys.UI_ANIMATIONS] = enabled }
+    }
+
+    suspend fun setMaxSessions(v: Int) {
+        context.dataStore.edit { it[Keys.MAX_SESSIONS] = v.coerceIn(MIN_MAX_SESSIONS, MAX_MAX_SESSIONS) }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =

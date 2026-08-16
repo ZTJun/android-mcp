@@ -53,12 +53,18 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     showTickerDebug: Boolean = false,
     onShowTickerDebugChange: (Boolean) -> Unit = {},
+    showObservability: Boolean = false,
+    onShowObservabilityChange: (Boolean) -> Unit = {},
     showAbout: Boolean = false,
     onShowAboutChange: (Boolean) -> Unit = {},
 ) {
     // 设置 Tab 内状态切换子页（MainScreen 顶层 Tab 结构不动，子页切换更简单且状态自包含）
     if (showTickerDebug) {
         TickerDebugScreen(app = app, onBack = { onShowTickerDebugChange(false) }, modifier = modifier)
+        return
+    }
+    if (showObservability) {
+        ObservabilityScreen(app = app, onBack = { onShowObservabilityChange(false) }, modifier = modifier)
         return
     }
     if (showAbout) {
@@ -92,6 +98,32 @@ fun SettingsScreen(
                 app = app,
                 scope = scope,
                 onOpenTickerDebug = { onShowTickerDebugChange(true) },
+            )
+        }
+
+        // ---- 可观测性 ----
+        item { SectionTitle("可观测性") }
+        item {
+            ListItem(
+                headlineContent = { Text("可观测性") },
+                supportingContent = { Text("会话数、SSE 连接数与会话上限") },
+                leadingContent = {
+                    Icon(
+                        McpIcons.Speed,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        McpIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onShowObservabilityChange(true) },
             )
         }
 

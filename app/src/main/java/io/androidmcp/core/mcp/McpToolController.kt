@@ -5,6 +5,7 @@ import io.androidmcp.core.notification.NotificationProvider
 import io.androidmcp.core.router.ChannelRouter
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.core.tick.UiTicker
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -14,6 +15,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -54,6 +58,15 @@ class McpToolController(
             ),
         ),
     )
+
+    private val _sessionCount = MutableStateFlow(0)
+    val sessionCount: StateFlow<Int> = _sessionCount.asStateFlow()
+
+    init {
+        UiTicker.register("mcp-session-count", 200) {  // 2s
+            _sessionCount.value = server.sessions.size
+        }
+    }
 
     private val registeredNames = mutableSetOf<String>()
 
