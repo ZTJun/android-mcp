@@ -46,6 +46,7 @@ import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.SubscriberMetrics
 import io.androidmcp.core.tick.UiTicker
 import io.androidmcp.ui.components.FilledCard
+import io.androidmcp.ui.components.mcpAppBarWindowInsets
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.launch
 
@@ -77,7 +78,7 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
                         Icon(McpIcons.Back, contentDescription = "返回")
                     }
                 },
-                windowInsets = WindowInsets(0.dp),
+                windowInsets = mcpAppBarWindowInsets(),
             )
         },
         contentWindowInsets = WindowInsets(0.dp),

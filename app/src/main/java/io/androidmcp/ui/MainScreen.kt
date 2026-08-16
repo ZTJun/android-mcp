@@ -31,6 +31,7 @@ import android.content.Intent
 import android.provider.Settings
 import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.service.McpServerLauncher
+import io.androidmcp.ui.components.mcpAppBarWindowInsets
 import io.androidmcp.ui.device.DeviceScreen
 import io.androidmcp.ui.matrix.MatrixScreen
 import io.androidmcp.ui.settings.SettingsScreen
@@ -96,6 +97,7 @@ fun MainScreen(app: AppContainer) {
                             style = MaterialTheme.typography.titleLarge,
                         )
                     },
+                    windowInsets = mcpAppBarWindowInsets(),
                     actions = {
                         if (selected == 3) {
                             IconButton(onClick = { logRefreshTick++ }) {

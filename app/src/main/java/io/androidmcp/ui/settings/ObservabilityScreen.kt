@@ -34,6 +34,7 @@ import io.androidmcp.core.di.AppContainer
 import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.ui.components.FilledCard
+import io.androidmcp.ui.components.mcpAppBarWindowInsets
 import io.androidmcp.ui.icon.McpIcons
 import kotlinx.coroutines.launch
 
@@ -62,7 +63,7 @@ fun ObservabilityScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifie
                         Icon(McpIcons.Back, contentDescription = "返回")
                     }
                 },
-                windowInsets = WindowInsets(0.dp),
+                windowInsets = mcpAppBarWindowInsets(),
             )
         },
         contentWindowInsets = WindowInsets(0.dp),

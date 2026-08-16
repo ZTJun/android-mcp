@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import io.androidmcp.BuildConfig
+import io.androidmcp.ui.components.mcpAppBarWindowInsets
 import io.androidmcp.ui.icon.McpIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,7 +47,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         Icon(McpIcons.Back, contentDescription = "返回")
                     }
                 },
-                windowInsets = WindowInsets(0.dp),
+                windowInsets = mcpAppBarWindowInsets(),
             )
         },
         content = { padding ->
