@@ -117,14 +117,14 @@ Tab 顺序：**MCP / 设备 / 功能 / 日志 / 设置**（设置最右）；除
 | **所有顶层 Tab** | `CenterAlignedTopAppBar`（titleLarge、居中）+ NavigationBar 5 目的地；AppBar 不换行 |
 | **MCP** | AppBar（≤1 action）；状态总览 **ElevatedCard**（开关行 + primaryContainer/errorContainer 状态徽标）；监听地址卡（FilledCard：URL + 「绑定: X」按档位）；**安全信息卡**（FilledCard：证书指纹/访问令牌两分区，HorizontalDivider 分隔，标题持久显示、点击展开/收起，disclosure 无障碍：stateDescription + chevron，折叠内容不渲染）；**扫码接入卡**（FilledCard：标题统一「扫码接入」，注释按档位复读「局域网 HTTPS」设置项警告：仅本机=「当前仅绑定本机（127.0.0.1），其他设备无法访问该地址」/TLS 开=「局域网服务使用 TLS 加密传输」/TLS 关=「局域网服务使用明文 HTTP，token 可被嗅探」error） |
 | **设备** | AppBar + **基准测试卡**（最上方，FilledCard：Speed 图标 + 重新测试按钮 + 各操作双通道延迟表）+ 设备信息/通道健康（a11y 断连横幅 errorContainer 深链）/当前应用三张 FilledCard；通道状态 2s ticker 刷新 |
-| **功能** | AppBar + **功能矩阵页**（ui/matrix/MatrixScreen.kt）：描述文案 titleMedium、无标点、手动换行（「勾选启用的通道实现\n均不勾选则该功能不暴露为 MCP 工具」）；9 行 × 2 通道 Checkbox；**勾选不可用通道时**：a11y 读实时连接态、shizuku 异步 refreshState → Snackbar（辅助功能未开启 / Shizuku 未运行 / Shizuku 未授权）+「去开启」转跳设备 Tab，**不误勾选**；SnackbarHost 底部 |
-| **设置** | AppBar + Section 分节（「外观」「调试」「节拍器调试」「关于」）：设置行 = **ListItem + trailing Switch**（文案按状态双态：动态取色「跟随壁纸取色/使用基线配色方案」、界面过渡动画「显示/无过渡动画」、调试模式「选项生效/不可用」；安全类开关开态红字：MCP/日志端点「无需 Bearer Token 验证」、TLS 关「明文 HTTP，token 可被嗅探」）；监听地址三档 SegmentedButton + 档位注释（仅本机地址可访问/局域网内设备可访问/公共网络危险红字）；「关于本应用」入口 → 关于子页 |
+| **功能** | AppBar + **功能矩阵页**（ui/matrix/MatrixScreen.kt）：描述文案 titleMedium、无标点、手动换行（「勾选启用的通道实现\n均不勾选则该功能不暴露为 MCP 工具」）；17 行 × 2 通道 Checkbox（Operation.entries 全量）；**灰显规则**：无实现的通道（`supportedChannels` 不含）Checkbox 常驻但 Disabled 置灰不可点，有实现通道维持勾选交互；**NOTIFICATIONS 特殊行**：a11y 列 = NLS 授权状态指示（Disabled 展示、点击行内跳系统通知使用权设置），shizuku 列为正常开关；**勾选不可用通道时**：a11y 读实时连接态、shizuku 异步 refreshState → Snackbar（辅助功能未开启 / Shizuku 未运行 / Shizuku 未授权）+「去开启」转跳设备 Tab，**不误勾选**；SnackbarHost 底部 |
+| **设置** | AppBar + Section 分节（「外观」「调试」「可观测性」「关于」）：设置行 = **ListItem + trailing Switch**（文案按状态双态：动态取色「跟随壁纸取色/使用基线配色方案」、界面过渡动画「显示/无过渡动画」、调试模式「选项生效/不可用」；安全类开关开态红字：MCP/日志端点「无需 Bearer Token 验证」、TLS 关「明文 HTTP，token 可被嗅探」）；监听地址三档 SegmentedButton + 档位注释（仅本机地址可访问/局域网内设备可访问/公共网络危险红字）；「可观测性」与「关于本应用」为子页入口（ListItem + ChevronRight） |
 | **日志** | AppBar（右上角刷新 action）；**服务开关行**（ListItem + Switch，不用卡片）+ **端点卡**（FilledCard，服务开启时显示）+ **显示设置卡**（FilledCard：行数 SegmentedButtons 100/500/1000/自定义 + 自定义输入框 + HorizontalDivider + 自动刷新 ListItem）+ **日志列表** LazyColumn（保留 `semantics(mergeDescendants = true)` 与唯一键；底部 padding 避让 Snackbar） |
 | **关于（子页）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ BackHandler；居中内容（App 图标 Bitmap 绘制 + 版本 + License） |
 | **首启引导** | 无 AppBar 全屏向导（规范见 5.1）；进度指示 + 主按钮 Filled（完成/下一步）、次按钮 FilledTonal（下一步）、最低 Text（跳过） |
-| **二级页（节拍器调试）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ 返回 + BackHandler；设置行用 **SegmentedButton 单选行**（日志策略：关闭/每次/仅首次）/ **OutlinedTextField 数字输入**（刷新间隔）/ switch 行（Seal 模板：Scaffold + topBar + LazyColumn + Preference 行组件） |
+| **二级页（节拍器调试/可观测性）** | `TopAppBar`（small）+ ArrowBack leading（AutoMirrored）+ 返回 + BackHandler；节拍器调试页：设置行用 **SegmentedButton 单选行**（日志策略：关闭/每次/仅首次）/ **OutlinedTextField 数字输入**（刷新间隔）/ switch 行 + WatchDog 状态段（失速判定/计数/拉起开关，Seal 模板：Scaffold + topBar + LazyColumn + Preference 行组件）；可观测性子页：统计卡（会话数/SSE 连接数，`titleLarge` 等宽数值 + `bodySmall` 注释）+ 会话上限 SegmentedButton 单选（1/2/4/8/16/32，默认 8）+ 429 语义注释 |
 
-> 设置 Tab 自身不显示齿轮入口；设置页子页（节拍器/关于）显示时隐藏顶层 AppBar 防双栏。
+> 设置 Tab 自身不显示齿轮入口；设置页子页（节拍器调试/可观测性/关于）显示时隐藏顶层 AppBar 防双栏。
 
 ### 5.1 引导页（Onboarding）规范
 

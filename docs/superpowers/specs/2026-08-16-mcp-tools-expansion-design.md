@@ -111,11 +111,11 @@
 | `write_file` | path、content（必填） | 覆盖写（shell 重定向，UTF-8） |
 | `append_file` | path、content（必填） | 追加写 |
 | `delete_file` | path（必填） | 删除文件或目录（`rm -f` / 目录 `rm -rf`）；白名单前缀校验与文件相同，工具描述提示目录删除不可逆 |
-| `download_file` | url、path（可选，默认 /sdcard/Download/） | toybox `wget -O`（Android 9+ 内置）；文件名取 URL 尾部，非法字符过滤 |
+| `download_file` | url、path（可选，默认 /sdcard/Download/） | 进程内 HTTP 下载（20MB 上限/30s 超时，设备无 wget 实测驱动）；文件名取 URL 尾部，非法字符过滤 |
 
 **路径白名单与安全**（纯逻辑 `PathGuard`，JVM 单测覆盖）：
-- 允许前缀：`/sdcard/`、`/storage/emulated/0/`、`/data/local/tmp/`、app 私有目录
-  （`filesDir`/`cacheDir`，仅 read/write/append/delete，list 不包含）；
+- 允许前缀：`/sdcard/`、`/storage/emulated/0/`、`/data/local/tmp/`
+  （不含 app 私有目录——shell uid 不可写，R9 裁定）；
 - 校验：绝对路径、规范化后（`..`/`.` 折叠）仍落在白名单前缀内、禁符号链接逃逸
   （读写前 `readlink -f` 二次确认——shell 实现层做，纯逻辑层做前缀判定）；
 - shell 参数沿用既有单引号包裹 + `'\''` 转义约定。
