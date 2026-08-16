@@ -16,12 +16,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.androidmcp.core.di.AppContainer
+import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.settings.SettingsRepository
 import io.androidmcp.core.tick.SubscriberMetrics
 import io.androidmcp.core.tick.UiTicker
@@ -113,6 +116,9 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
                 )
             }
             item {
+                WatchDogSection(app)
+            }
+            item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("说明", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     Text(
@@ -124,6 +130,55 @@ fun TickerDebugScreen(app: AppContainer, onBack: () -> Unit, modifier: Modifier 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WatchDogSection(app: AppContainer) {
+    val scope = rememberCoroutineScope()
+    val stalled by app.watchdog.stalled.collectAsState(initial = false)
+    val stallCount by app.watchdog.stallCount.collectAsState(initial = 0)
+    val restart by app.settings.watchdogRestart.collectAsState(initial = false)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "WatchDog（全局失速检测）",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        )
+        FilledCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("状态", style = MaterialTheme.typography.titleMedium)
+                MetricRow("失速判定", if (stalled) "失速" else "正常")
+                MetricRow("失速计数", stallCount.toString())
+                MetricRow("检测间隔", "10s（1000 ticks）")
+                MetricRow("失速阈值", "5s（500 ticks）")
+            }
+        }
+        ListItem(
+            headlineContent = { Text("失速自动重启 MCP server") },
+            supportingContent = {
+                if (restart) {
+                    Text(
+                        "失速持续 3 轮后自动重启 MCP server，现有会话全部丢失",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    Text("失速仅记录日志，不自动重启")
+                }
+            },
+            trailingContent = {
+                Switch(
+                    checked = restart,
+                    onCheckedChange = { want ->
+                        scope.launch {
+                            app.settings.setWatchdogRestart(want)
+                            AppLogger.log("INFO", "WatchDog", "restart enabled=$want")
+                        }
+                    },
+                )
+            },
+        )
     }
 }
 

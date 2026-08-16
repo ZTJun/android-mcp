@@ -47,6 +47,7 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val UI_ANIMATIONS = booleanPreferencesKey("ui_animations")
         val MAX_SESSIONS = intPreferencesKey("max_sessions")
+        val WATCHDOG_RESTART = booleanPreferencesKey("watchdog_restart")
     }
 
     companion object {
@@ -146,6 +147,9 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         context.dataStore.data
             .map { (it[Keys.MAX_SESSIONS] ?: DEFAULT_MAX_SESSIONS).coerceIn(MIN_MAX_SESSIONS, MAX_MAX_SESSIONS) }
             .distinctUntilChanged()
+
+    val watchdogRestart: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.WATCHDOG_RESTART] ?: false }.distinctUntilChanged()
 
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[Keys.ONBOARDING] = true }
@@ -258,6 +262,10 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
 
     suspend fun setMaxSessions(v: Int) {
         context.dataStore.edit { it[Keys.MAX_SESSIONS] = v.coerceIn(MIN_MAX_SESSIONS, MAX_MAX_SESSIONS) }
+    }
+
+    suspend fun setWatchdogRestart(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.WATCHDOG_RESTART] = enabled }
     }
 
     override suspend fun enabledChannels(operation: Operation): Set<Channel> =

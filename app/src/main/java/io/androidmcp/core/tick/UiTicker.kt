@@ -296,6 +296,9 @@ object UiTicker {
         return Registration(engine, id)
     }
 
+    /** 订阅者当前是否仍注册（metrics 合并保留已注销者快照，WatchDog 需过滤僵尸条目） */
+    fun isRegistered(id: String): Boolean = engine.contains(id)
+
     private fun runSubscriber(spec: SubscriberSpec, tick: Long) {
         // collectDue 返回后订阅者可能已被注销（L2）：执行前守卫
         if (!engine.contains(spec.id)) return
