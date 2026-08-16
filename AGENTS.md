@@ -12,7 +12,15 @@
 - **本地执行**：MCP server 内嵌在 APK（Ktor Netty + 官方 MCP Kotlin SDK），无需电脑
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token，任何 MCP 客户端可接入
 
-关键文档：设计 `docs/superpowers/specs/`、实现计划 `docs/superpowers/plans/`、面向用户介绍 `README.md`、UI/UX 开发规范 `docs/UI-GUIDELINES.md`（设计令牌/页面模板/组件与图标政策，写 UI 前必读）。
+关键文档：设计 `docs/superpowers/specs/`、实现计划 `docs/superpowers/plans/`、面向用户介绍 `README.md`（英文，可能滞后）与 `README.zh-CN.md`（**简体中文权威**）、UI/UX 开发规范 `docs/UI-GUIDELINES.md`（设计令牌/页面模板/组件与图标政策，写 UI 前必读）、**文档写作规范 `docs/WRITING-GUIDELINES.md`（ASD-STE100 适配：双语政策/术语对照表/53 条判定，写文档前必读）**。
+
+## 文档写作与双语政策
+
+- 写作规范：`docs/WRITING-GUIDELINES.md`（英文规则 ASD-STE100 Issue 8 适配 + 中文对齐规则 + 术语对照表 + 子代理写作准则）
+- **简体中文为权威**：功能/文档变更先落中文（`README.zh-CN.md`、AGENTS、specs、plans、tools 文档），再同步英文
+- **README 双语**：`README.md`=英文（顶部滞后横幅 + 中文版链接，模板见写作规范 §2）；`README.zh-CN.md`=中文权威版。英文可滞后但必须标注；过时段落删除优于保留错误信息
+- 子代理写作准则（派发文档任务必附）：先读写作规范 → 双语任务先中文后英文 → 术语一律查对照表（新术语先补表）→ 中性铁律 → 内容事实来自源码/既有文档不得臆造 → 翻译只译不改（原文问题记报告）→ 交付前按规范自查并声明
+- 文档类型语言：README=英文；AGENTS/specs/plans/docs/tools/ARCHITECTURE/PERMISSIONS/UI-GUIDELINES=中文
 
 ## 架构速览
 
