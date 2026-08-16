@@ -23,7 +23,7 @@ class AppContainer(context: Context) {
 
     val registry = ElementRegistry()
     val a11yController = AccessibilityController(registry)
-    val shizuku = ShizukuManager(context.applicationContext)
+    val shizuku = ShizukuManager()
     val shizukuController = ShizukuController(shizuku)
 
     val router = ChannelRouter(a11yController, shizukuController, settings)

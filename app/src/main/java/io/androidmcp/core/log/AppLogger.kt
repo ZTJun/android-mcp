@@ -4,9 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import java.io.BufferedWriter
 import java.io.File
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.ZoneId
@@ -62,7 +62,7 @@ object AppLogger {
                 dir.mkdirs()
                 logFile = File(dir, "latest.log")
                 // 追加模式打开（latest.log 跨进程/跨重启持久）；行数按现有内容初始化
-                writer = java.io.FileWriter(logFile!!, Charsets.UTF_8, true).buffered()
+                writer = FileOutputStream(logFile!!, true).bufferedWriter(Charsets.UTF_8)
                 fileLines = countLines(logFile!!)
                 linesSinceFlush = 0
                 flushTask?.cancel(false)
@@ -77,7 +77,7 @@ object AppLogger {
     private fun countLines(file: File): Int {
         var count = 0
         try {
-            java.io.RandomAccessFile(file, "r").use { raf ->
+            RandomAccessFile(file, "r").use { raf ->
                 val buf = ByteArray(8192)
                 while (true) {
                     val n = raf.read(buf)

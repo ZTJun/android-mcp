@@ -1,8 +1,8 @@
 package io.androidmcp.core.shizuku
 
-import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Base64
+import io.androidmcp.core.log.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
@@ -14,7 +14,7 @@ import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-class ShizukuManager(private val context: Context) {
+class ShizukuManager {
 
     companion object {
         const val REQUEST_CODE = 10086
@@ -57,8 +57,6 @@ class ShizukuManager(private val context: Context) {
     }
 
     fun pingBinder(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-
-    fun isPermissionGranted(): Boolean = _permissionGranted.value
 
     fun requestPermission() {
         if (Shizuku.isPreV11()) return
@@ -109,6 +107,8 @@ class ShizukuManager(private val context: Context) {
                     return writeAndCollect(p, script, marker, timeoutMs)
                 } catch (e: Exception) {
                     destroyShell()
+                    val site = e.stackTrace.firstOrNull()?.let { "${it.fileName}:${it.lineNumber}" } ?: "?"
+                    AppLogger.log("WARN", "Shizuku", "shell exec failed: ${e.javaClass.simpleName}: ${e.message} @ $site")
                     if (attempt++ == 0) continue
                     throw IllegalStateException("命令执行失败（shell 已重建仍失败）: $command", e)
                 }
@@ -155,7 +155,7 @@ class ShizukuManager(private val context: Context) {
                 if (inExit) {
                     out.write(b.toInt())
                     if (b == '\n'.code.toByte()) {
-                        return out.toString(Charsets.UTF_8)
+                        return out.toByteArray().toString(Charsets.UTF_8)
                     }
                     continue
                 }
