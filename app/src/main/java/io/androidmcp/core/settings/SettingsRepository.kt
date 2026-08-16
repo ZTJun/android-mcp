@@ -213,6 +213,22 @@ class SettingsRepository(private val context: Context) : SettingsRepositoryDeleg
         }
     }
 
+    /** 按通道全选/全不选：仅影响 supportedChannels 含该通道的操作（单次事务；NLS 指示器不属于矩阵不受影响） */
+    suspend fun setChannelEnabled(channel: Channel, enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            val raw = prefs[Keys.MATRIX]
+            val matrix = (if (raw.isNullOrBlank()) defaultMatrix() else raw.toMatrix().ifEmpty { defaultMatrix() }).toMutableMap()
+            for (op in Operation.entries) {
+                if (channel in op.supportedChannels) {
+                    val channels = (matrix[op] ?: emptySet()).toMutableSet()
+                    if (enabled) channels.add(channel) else channels.remove(channel)
+                    matrix[op] = channels
+                }
+            }
+            prefs[Keys.MATRIX] = matrix.toCodec()
+        }
+    }
+
     suspend fun setBenchmarkResults(results: Map<Operation, Map<Channel, Long>>) {
         context.dataStore.edit { it[Keys.BENCHMARK] = results.toCodec() }
     }

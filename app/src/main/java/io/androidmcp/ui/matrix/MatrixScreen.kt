@@ -44,9 +44,15 @@ fun MatrixScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = app.settings.featureMatrix.value)
     val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
     val listenerGranted by app.notificationProvider.listenerGranted.collectAsStateWithLifecycle()
+
+    // 各通道"全选"状态：仅统计 supportedChannels 含该通道的操作
+    val a11yOps = Operation.entries.filter { Channel.ACCESSIBILITY in it.supportedChannels }
+    val shizukuOps = Operation.entries.filter { Channel.SHIZUKU in it.supportedChannels }
+    val a11yAllOn = a11yOps.isNotEmpty() && a11yOps.all { Channel.ACCESSIBILITY in (matrix[it] ?: emptySet()) }
+    val shizukuAllOn = shizukuOps.isNotEmpty() && shizukuOps.all { Channel.SHIZUKU in (matrix[it] ?: emptySet()) }
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -75,6 +81,74 @@ fun MatrixScreen(
                     Text("功能", Modifier.weight(1f), style = headerStyle)
                     Text("a11y", Modifier.width(72.dp), style = headerStyle, textAlign = TextAlign.Center)
                     Text("Shizuku", Modifier.width(72.dp), style = headerStyle, textAlign = TextAlign.Center)
+                }
+            }
+            item {
+                // 各通道全选行：与列对齐，一键启用/停用该通道的全部支持操作
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "全选",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Checkbox(
+                        checked = a11yAllOn,
+                        onCheckedChange = { want ->
+                            if (!want || a11yConnected) {
+                                scope.launch {
+                                    app.settings.setChannelEnabled(Channel.ACCESSIBILITY, want)
+                                    AppLogger.log("INFO", "Features", "a11y setAll=$want")
+                                }
+                            } else {
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "辅助功能未开启，无法启用该通道",
+                                        actionLabel = "去开启",
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) onNavigateToDevice()
+                                }
+                            }
+                        },
+                        modifier = Modifier.width(72.dp),
+                    )
+                    Checkbox(
+                        checked = shizukuAllOn,
+                        onCheckedChange = { want ->
+                            if (want) {
+                                scope.launch {
+                                    app.shizuku.refreshState()
+                                    val alive = app.shizuku.binderAlive.value
+                                    val granted = app.shizuku.permissionGranted.value
+                                    if (!alive) {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "Shizuku 未运行，无法启用该通道",
+                                            actionLabel = "去开启",
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) onNavigateToDevice()
+                                    } else if (!granted) {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "Shizuku 未授权本应用，无法启用该通道",
+                                            actionLabel = "去开启",
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) onNavigateToDevice()
+                                    } else {
+                                        app.settings.setChannelEnabled(Channel.SHIZUKU, true)
+                                        AppLogger.log("INFO", "Features", "shizuku setAll=true")
+                                    }
+                                }
+                            } else {
+                                scope.launch {
+                                    app.settings.setChannelEnabled(Channel.SHIZUKU, false)
+                                    AppLogger.log("INFO", "Features", "shizuku setAll=false")
+                                }
+                            }
+                        },
+                        modifier = Modifier.width(72.dp),
+                    )
                 }
             }
             items(Operation.entries) { op ->
