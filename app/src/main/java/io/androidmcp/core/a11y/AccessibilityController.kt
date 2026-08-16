@@ -120,6 +120,23 @@ class AccessibilityController(
         }
     }
 
+    override suspend fun openApp(packageName: String): Unit = withContext(Dispatchers.IO) {
+        val service = requireService()
+        val intent = service.packageManager.getLaunchIntentForPackage(packageName)
+            ?: throw IllegalStateException("找不到应用 $packageName 的启动入口（未安装或不可见）")
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        service.startActivity(intent)
+    }
+
+    override suspend fun globalAction(action: String): Unit = withService { service ->
+        val global = when (action) {
+            "notifications" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+            "quick_settings" -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+            else -> throw IllegalArgumentException("未知全局动作: $action（可选 notifications/quick_settings）")
+        }
+        check(service.performGlobalAction(global)) { "a11y 全局动作失败: $action" }
+    }
+
     override suspend fun screenshot(): ByteArray = screenshotMutex.withLock {
         val remaining = SCREENSHOT_MIN_INTERVAL_MS - (SystemClock.uptimeMillis() - lastScreenshotAt)
         if (remaining > 0) delay(remaining)
