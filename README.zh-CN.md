@@ -12,7 +12,8 @@
 # Android MCP
 
 又一款可以跑在 Android 手机本地的 **MCP Server** App：让 AI Agent 实时操控你的手机。
-UI 快照、点击、滑动、中文输入、截图、应用管理，全部通过标准 MCP 协议对外提供，可作为任何 MCP 客户端的远程插件。
+UI 快照、点击、滑动、中文输入、截图、应用管理，全部通过标准 MCP 协议对外提供。
+任何 MCP 客户端都可将其作为远程插件接入。
 
 ```
 手机本地执行，无需电脑常驻
@@ -23,17 +24,17 @@ UI 快照、点击、滑动、中文输入、截图、应用管理，全部通�
 ## 特性
 
 - **实时优先**：UI 快照优先走 AccessibilityService 事件驱动注册表（实测 30-40ms），非轮询
-- **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback；启动时自动基准选出每操作的最快通道（只压测只读操作，无副作用）
+- **双通道互备**：AccessibilityService（手势/中文输入/截图）与 Shizuku（uiautomator/input/screencap/pm）互为 fallback。启动时自动基准选出每操作的最快通道。基准只压测只读操作，无副作用。
 - **本地执行**：MCP server 内嵌在 APK 里（Ktor Netty + 官方 MCP Kotlin SDK），前台服务常驻，无需电脑
 - **局域网 TLS**：局域网绑定下默认启用 HTTPS（设备自签证书 + SHA-256 指纹展示），token 不再明文暴露
 - **远程插件**：标准 MCP Streamable HTTP（`/mcp`）+ Bearer token 鉴权，任意符合规范的 Agent 平台均可接入
-- **健壮性**：server 期望状态持久化，预设进程被杀自动恢复；token 变更热更新不中断会话；a11y 断连自动通知引导
-- **可观测日志**：独立进程提供 HTTP 日志端点，可选择 `:8081/logs?tail=N` 与 `/logs/stream` SSE 实时流监控日志，与 MCP 协议完全分离
+- **健壮性**：server 期望状态持久化，进程被杀自动恢复。token 变更热更新，不中断会话。a11y 断连自动通知引导。
+- **可观测日志**：独立进程提供 HTTP 日志端点。可用 `:8081/logs?tail=N` 拉取，或用 `/logs/stream` SSE 实时流监控。日志服务与 MCP 协议完全分离。
 - **调试模式**：可选免 token 端点（MCP/日志）与监听地址（仅本地/局域网/公共网络），默认关闭且仅本机绑定
-- **完整前端**：Material Design 3（动态取色 + 基线回退）——5 Tab 结构（MCP/设备/功能/日志/设置）；MCP 页含安全信息卡（证书指纹/令牌点击展开）与扫码接入；功能页为功能矩阵（checkbox 精确控制每个工具暴露哪些通道实现，无实现的通道灰显禁用，勾选未启用通道时 Snackbar 引导转跳设备页开启）；设备页含基准测试与通道健康；日志页行数 SegmentedButtons + 右上角刷新；设置页含外观/调试/节拍器/可观测性与关于入口
+- **完整前端**：Material Design 3（动态取色 + 基线回退）。5 Tab 结构（MCP/设备/功能/日志/设置）。MCP 页含安全信息卡（证书指纹与令牌，点击展开）与扫码接入。功能页为功能矩阵：复选框精确控制每个工具暴露哪些通道实现；无实现的通道灰显禁用；勾选未启用通道时 Snackbar 引导跳转设备页开启。设备页含基准测试与通道健康。日志页含行数 SegmentedButtons 与右上角刷新。设置页含外观、调试、节拍器、可观测性与关于入口。
 - **动态工具**：功能矩阵勾选变化即时增减 MCP 工具（`tools/listChanged`）
-- **工具扩展（37 个）**：在既有 11 个操控工具基础上新增 26 个——系统动作/查询/剪贴板/文件/手势/网络/通知 7 类（详见下方工具表）；`get_device_state` 扩展 battery/network/orientation 字段；`take_snapshot` 支持 `focusedOnly`/`depthLimit` 过滤
-- **可观测性**：设置页可观测性子页实时显示会话数/SSE 连接数，会话上限可配（1-32，默认 8，超限新会话返回 429）；WatchDog 失速看门狗（5s 无进展判定失速，连续 3 轮可自动拉起 server，开关默认关）
+- **工具扩展（37 个）**：在既有 11 个操控工具基础上新增 26 个，覆盖 7 类：系统动作、查询、剪贴板、文件、手势、网络、通知（详见下方工具表）。`get_device_state` 扩展 battery/network/orientation 字段。`take_snapshot` 支持 `focusedOnly`/`depthLimit` 过滤。
+- **可观测性**：设置页可观测性子页实时显示会话数与 SSE 连接数。会话上限可配（1-32，默认 8），超限新会话返回 429。WatchDog 失速看门狗：5s 无进展判定失速，连续 3 轮可自动拉起 server，开关默认关。
 
 ## 架构
 
@@ -69,7 +70,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ### 首次配置（App 内引导）
 
 1. 首启引导：开启**辅助功能**（实时 UI 树 + 手势）
-2. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（无线调试或 root 启动），用于 shell 级操作。Android 17/联发科/Android TV 设备推荐使用 [thedjchi fork](https://github.com/thedjchi/Shizuku) 版 Shizuku（daemon 侧增强，与本 App 的 API 依赖协议兼容）
+2. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（无线调试或 root 启动），用于 shell 级操作。Android 17、联发科或 Android TV 设备推荐使用 [thedjchi fork](https://github.com/thedjchi/Shizuku) 版 Shizuku。该 fork 增强 daemon 侧，与本 App 的 API 依赖协议兼容。
 3. 生成**访问令牌**——所有 MCP 调用必须携带
 
 ### 启动服务
@@ -78,7 +79,7 @@ Server Tab 打开开关 → 前台服务启动，监听 `http://<host>:8080/mcp`
 
 ### 局域网安全接入（TLS）
 
-局域网绑定（功能 Tab → 调试模式 → 监听地址 = 局域网/公共网络）下，**HTTPS 默认开启**：服务额外监听 `https://<手机IP>:8443/mcp`（证书为设备自签，每台设备独立生成）。
+局域网绑定下（功能 Tab → 调试模式 → 监听地址 = 局域网/公共网络），**HTTPS 默认开启**。服务额外监听 `https://<手机IP>:8443/mcp`。证书为设备自签，每台设备独立生成。
 
 Server Tab 显示接入所需的全部信息，扫码或照抄即可：
 
@@ -162,7 +163,7 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 
 | 工具 | 说明 |
 |---|---|
-| `get_network_usage` | 当前自然月每应用 rx/tx 字节。已授权使用情况访问走 NetworkStatsManager；未授权走 dumpsys 路径（Android 14+ 无数据 → 返回 `granted=false` + 授权引导文案） |
+| `get_network_usage` | 当前自然月每应用 rx/tx 字节。已授权走 NetworkStatsManager；未授权走 dumpsys 路径（Android 14+ 无数据，返回 `granted=false` + 授权引导文案）。 |
 | `list_tcp_connections` | 设备当前 TCP 连接瞬时快照（四元组/状态/uid，Shizuku 专属） |
 
 **通知（6，NLS 主通道 + Shizuku 副通道）**
@@ -176,14 +177,16 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 | `notification_action` | 触发通知内置操作按钮（仅 NLS 已授权） |
 | `notification_reply` | 内联回复通知（仅 NLS 已授权） |
 
-支持通道的工具可传 `channel: "auto" | "accessibility" | "shizuku"` 强制指定；Shizuku 专属工具仅有 shell 实现；纯 app 能力工具（查询/剪贴板/网络用量）不走通道路由。
+支持通道的工具可传 `channel: "auto" | "accessibility" | "shizuku"` 强制指定。Shizuku 专属工具仅有 shell 实现。纯 app 能力工具（查询、剪贴板、网络用量）不走通道路由。
 
 ### 通知工具授权
 
-通知工具需要**通知使用权**授权（NLS）。注意两点系统行为：
+通知工具需要**通知使用权**授权（NLS）。
 
-- **Android 13+**：侧载应用首次授权可能被「受限设置」拦截——需在系统设置的 App 信息页先「允许受限设置」，再授予通知使用权；
-- **Android 15+**：敏感通知（如 2FA 验证码）对未受信监听器遮蔽内容（标题/文本被系统替换）。Shizuku 副通道（`cmd notification list/get`）不受遮蔽影响、免授权可读全文——需 Shizuku 存活且功能矩阵中通知行的 shizuku 通道已启用。
+> **注意**：以下两点系统行为影响授权与可读性：
+
+- **Android 13+**：侧载应用首次授权可能被「受限设置」拦截。先在系统设置的 App 信息页「允许受限设置」，再授予通知使用权。
+- **Android 15+**：敏感通知（如 2FA 验证码）对未受信监听器遮蔽内容（标题与文本被系统替换）。Shizuku 副通道（`cmd notification list/get`）不受遮蔽影响、免授权可读全文。使用前提：Shizuku 存活，且功能矩阵中通知行的 shizuku 通道已启用。
 
 通知内容属敏感数据：仅在已鉴权（Bearer token）的 MCP 响应中出现，不写入任何日志。
 
@@ -205,7 +208,7 @@ token 传递：`Authorization: Bearer <token>` 头（推荐）；`?token=<token>
 
 ### 通用接入
 
-**通用**（任何 MCP 客户端）：URL `http://<host>:8080/mcp`（本机）或 `https://<ip>:8443/mcp`（局域网，见上文 TLS 说明），HTTP header `Authorization: Bearer <token>`。
+**通用**（任何 MCP 客户端）：URL `http://<host>:8080/mcp`（本机）或 `https://<ip>:8443/mcp`（局域网，见上文 TLS 说明）。HTTP header：`Authorization: Bearer <token>`。
 
 **快速命令行**（开发调试用，见 `scripts/`）：
 
@@ -223,15 +226,18 @@ python3 scripts/mcp.py press home
 ./gradlew :app:assembleDebug
 ```
 
-代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（服务启动→请求→路由→应答全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。每个 MCP 工具的功能/参数/用例见 `docs/tools/<工具名>.md`（模板 `docs/tools/SAMPLE.md`），权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
+代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（服务启动→请求→路由→应答全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
+
+每个 MCP 工具的功能、参数与用例见 `docs/tools/<工具名>.md`（模板 `docs/tools/SAMPLE.md`）。权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
 
 ## 已知限制
 
 - 局域网 TLS 为设备自签证书：客户端须按指纹做首次信任（TOFU）；证书随卸载重装重新生成，指纹会变化
 - MCP 会话无 TTL，但 server 重启（监听地址变更、进程重启）后旧会话失效，客户端会自动重建 initialize
 - 网络抓包需 root/VpnService（未实现）
-- 文件工具路径限定三前缀白名单（`/sdcard/`、`/storage/emulated/0/`、`/data/local/tmp/`），app 私有目录不可达；`get_network_usage` 未授予使用情况访问时（Android 14+ dumpsys 无数据）返回 `granted=false` + 授权引导
-- 通知工具依赖通知使用权授权；Android 13+ 可能被受限设置拦截，Android 15+ 敏感通知在 NLS 侧被遮蔽（Shizuku 副通道可读全文，见上）
+- 文件工具路径限定三前缀白名单：`/sdcard/`、`/storage/emulated/0/`、`/data/local/tmp/`。app 私有目录不可达。
+- `get_network_usage` 未授予使用情况访问时（Android 14+ dumpsys 无数据）返回 `granted=false` + 授权引导。
+- 通知工具依赖通知使用权授权。Android 13+ 可能被受限设置拦截。Android 15+ 敏感通知在 NLS 侧被遮蔽（Shizuku 副通道可读全文，见上）。
 - Shizuku 每次重启手机需重新启动（无线调试方式）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
 - 调试模式免 token + 局域网绑定会无凭据暴露端点（App 内红字警告，默认关闭）
 
