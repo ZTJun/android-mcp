@@ -1,7 +1,9 @@
 package io.androidmcp.core.router
 
+import io.androidmcp.core.model.FileEntry
 import io.androidmcp.core.model.ScreenInfo
 import io.androidmcp.core.model.Snapshot
+import io.androidmcp.core.model.TcpConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -27,9 +29,14 @@ class ChannelRouterTest {
         override suspend fun typeText(text: String, targetElementId: Long?) {}
         override suspend fun pressKey(keycode: Int): Boolean = true
         override suspend fun screenshot(): ByteArray = byteArrayOf(1)
+        override suspend fun openApp(packageName: String) {
+            calls += "openApp:$packageName"
+            throw IllegalStateException("a11y openApp unsupported")
+        }
     }
 
     private inner open class FakeShizuku(var healthy: Boolean = true) : DeviceController {
+        val calls = mutableListOf<String>()
         override suspend fun snapshot(): Snapshot {
             if (!healthy) throw IllegalStateException("shizuku down")
             return snap
@@ -41,6 +48,17 @@ class ChannelRouterTest {
         override suspend fun typeText(text: String, targetElementId: Long?) {}
         override suspend fun pressKey(keycode: Int): Boolean = true
         override suspend fun screenshot(): ByteArray = byteArrayOf(2)
+        override suspend fun openApp(packageName: String) { calls += "openApp:$packageName" }
+        override suspend fun dismissKeyboard() { calls += "dismissKeyboard" }
+        override suspend fun closeApp(packageName: String) { calls += "closeApp:$packageName" }
+        override suspend fun listFiles(path: String, recursive: Boolean): List<FileEntry> {
+            calls += "listFiles:$path"
+            return emptyList()
+        }
+        override suspend fun tcpConnections(): List<TcpConnection> {
+            calls += "tcpConnections"
+            return emptyList()
+        }
     }
 
     private class FakeSettings(
@@ -132,5 +150,57 @@ class ChannelRouterTest {
         ))
         assertTrue(router.pressKey(android.view.KeyEvent.KEYCODE_ENTER))
         assertTrue(shizuku.called)
+    }
+
+    @Test
+    fun `dismiss keyboard requires shizuku enabled`() = runBlocking {
+        val shizuku = FakeShizuku()
+        val a11yOnly = ChannelRouter(FakeA11y(), shizuku, FakeSettings(
+            mapOf(Operation.DISMISS_KEYBOARD to setOf(Channel.ACCESSIBILITY)),
+        ))
+        assertThrows(FeatureDisabledException::class.java) {
+            runBlocking { a11yOnly.dismissKeyboard() }
+        }
+        assertTrue(shizuku.calls.isEmpty())
+
+        val enabled = ChannelRouter(FakeA11y(), shizuku, FakeSettings(
+            mapOf(Operation.DISMISS_KEYBOARD to setOf(Channel.SHIZUKU)),
+        ))
+        enabled.dismissKeyboard()
+        assertEquals(listOf("dismissKeyboard"), shizuku.calls)
+    }
+
+    @Test
+    fun `openApp falls back to shizuku when a11y fails`() = runBlocking {
+        val a11y = FakeA11y()
+        val shizuku = FakeShizuku()
+        val router = ChannelRouter(a11y, shizuku, FakeSettings(
+            mapOf(Operation.OPEN_APP to setOf(Channel.ACCESSIBILITY, Channel.SHIZUKU)),
+        ))
+        router.openApp("com.example.app")
+        assertEquals(listOf("openApp:com.example.app"), a11y.calls)
+        assertEquals(listOf("openApp:com.example.app"), shizuku.calls)
+    }
+
+    @Test
+    fun `closeApp throws when shizuku disabled`() = runBlocking {
+        val shizuku = FakeShizuku()
+        val router = ChannelRouter(FakeA11y(), shizuku, FakeSettings(
+            mapOf(Operation.CLOSE_APP to setOf(Channel.ACCESSIBILITY)),
+        ))
+        assertThrows(FeatureDisabledException::class.java) {
+            runBlocking { router.closeApp("com.example.app") }
+        }
+        assertTrue(shizuku.calls.isEmpty())
+    }
+
+    @Test
+    fun `listFiles returns shizuku result when enabled`() = runBlocking {
+        val shizuku = FakeShizuku()
+        val router = ChannelRouter(FakeA11y(), shizuku, FakeSettings(
+            mapOf(Operation.FILE to setOf(Channel.SHIZUKU)),
+        ))
+        assertEquals(emptyList<FileEntry>(), router.listFiles("/sdcard", false))
+        assertEquals(listOf("listFiles:/sdcard"), shizuku.calls)
     }
 }

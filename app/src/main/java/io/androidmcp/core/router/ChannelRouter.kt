@@ -1,7 +1,10 @@
 package io.androidmcp.core.router
 
 import io.androidmcp.core.log.AppLogger
+import io.androidmcp.core.model.FileEntry
+import io.androidmcp.core.model.FileRead
 import io.androidmcp.core.model.Snapshot
+import io.androidmcp.core.model.TcpConnection
 
 class ChannelFailureException(
     val operation: Operation,
@@ -49,11 +52,47 @@ class ChannelRouter(
         execute(Operation.SCREENSHOT, forced, { a11y.screenshot() }, { shizuku.screenshot() })
 
     /** 应用列表为 Shizuku 专属操作；a11y 无实现，仅校验矩阵是否启用 SHIZUKU */
-    suspend fun listInstalledApps(): List<String> {
-        if (Channel.SHIZUKU !in settings.enabledChannels(Operation.LIST_APPS)) {
-            throw FeatureDisabledException(Operation.LIST_APPS)
+    suspend fun listInstalledApps(): List<String> =
+        shizukuOnly(Operation.LIST_APPS) { shizuku.listInstalledApps() }
+
+    suspend fun openApp(pkg: String, forced: Channel? = null): Unit =
+        execute(Operation.OPEN_APP, forced, { a11y.openApp(pkg) }, { shizuku.openApp(pkg) })
+
+    suspend fun globalAction(action: String, forced: Channel? = null): Unit =
+        execute(Operation.GLOBAL_ACTION, forced, { a11y.globalAction(action) }, { shizuku.globalAction(action) })
+
+    suspend fun dismissKeyboard(): Unit =
+        shizukuOnly(Operation.DISMISS_KEYBOARD) { shizuku.dismissKeyboard() }
+
+    suspend fun closeApp(pkg: String): Unit =
+        shizukuOnly(Operation.CLOSE_APP) { shizuku.closeApp(pkg) }
+
+    suspend fun listFiles(path: String, recursive: Boolean): List<FileEntry> =
+        shizukuOnly(Operation.FILE) { shizuku.listFiles(path, recursive) }
+
+    suspend fun readFile(path: String, maxBytes: Int): FileRead =
+        shizukuOnly(Operation.FILE) { shizuku.readFile(path, maxBytes) }
+
+    suspend fun writeFile(path: String, content: String, append: Boolean): Unit =
+        shizukuOnly(Operation.FILE) { shizuku.writeFile(path, content, append) }
+
+    suspend fun deleteFile(path: String): Unit =
+        shizukuOnly(Operation.FILE) { shizuku.deleteFile(path) }
+
+    suspend fun downloadFile(url: String, destPath: String): Unit =
+        shizukuOnly(Operation.FILE) { shizuku.downloadFile(url, destPath) }
+
+    suspend fun pinch(scale: Float, centerX: Int, centerY: Int, durationMs: Long): Unit =
+        shizukuOnly(Operation.PINCH) { shizuku.pinch(scale, centerX, centerY, durationMs) }
+
+    suspend fun tcpConnections(): List<TcpConnection> =
+        shizukuOnly(Operation.NET_CONNECTIONS) { shizuku.tcpConnections() }
+
+    private suspend fun <T> shizukuOnly(operation: Operation, block: suspend () -> T): T {
+        if (Channel.SHIZUKU !in settings.enabledChannels(operation)) {
+            throw FeatureDisabledException(operation)
         }
-        return shizuku.listInstalledApps()
+        return block()
     }
 
     private suspend fun <T> execute(
