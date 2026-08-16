@@ -70,6 +70,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 | mcpSdk | 0.15.0 | `mcpStreamableHttp`/`Server.addTool`/`removeTool` 均为该版本 API |
 | gradle wrapper | 8.10.2 | 与 AGP 8.7.3 配套 |
 | conscrypt-android | 2.5.3 | Android TLS server 唯一被开源社区验证的引擎（KTOR-5065 ALPN 修复 + Netty 识别 org.conscrypt 走 ConscryptAlpnSslEngine 直缓冲路径）。必须 `insertProviderAt(..., 1)` 幂等注入 |
+| **r8（构建脚本覆盖）** | 9.4.14 | AGP 8.7.3 内置 R8 8.5 无法解析 Kotlin 2.4 metadata（1786 条警告 + 慢速路径，CI release 构建卡死）；根 `build.gradle.kts` buildscript classpath 覆盖为 9.4.14（警告降至 2 条，体积再降 ~5%）。**升级 AGP 时先移除本覆盖**，确认新 AGP 内置 R8 ≥9.4 再删 |
 | bcpkix-jdk18on（传递 bcprov/bcutil） | 1.78.1 | 仅用于构造自签证书（软件密钥）；**勿全局注册 BouncyCastleProvider**（与 Android 内置 BC 冲突），签名走 JCA 默认 provider |
 | compose BOM + material3 | 2025.08.01 + 1.4.0 | M3 Expressive（1.5.0）前最后 stable（1.5.0 为 Expressive 系列仍 alpha，不跟随，记为未来候选）；FilledCard/InlineAlert 官方组件 1.4.0 仍无（1.5.0 才有）→ 保留自封装（容器色 surfaceContainerHighest）+ Surface(errorContainer) 内联提示条 |
 | 其他 | — | Ktor 3.5.2（MCP 走 Netty，日志服务仍 CIO）、AGP 8.7.3 |
