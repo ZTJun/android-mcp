@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -21,34 +22,34 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import io.androidmcp.ui.components.FilledCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.androidmcp.core.a11y.A11yGuidance
+import io.androidmcp.core.a11y.A11yStatus
 import io.androidmcp.core.a11y.McpAccessibilityService
 import io.androidmcp.core.di.AppContainer
-import io.androidmcp.core.log.AppLogger
 import io.androidmcp.core.router.Channel
 import io.androidmcp.core.router.Operation
 import io.androidmcp.core.settings.SettingsRepository
+import io.androidmcp.core.shizuku.ShizukuStatus
+import io.androidmcp.core.shizuku.deriveShizukuStatus
 import io.androidmcp.core.tick.LogVerbosity
 import io.androidmcp.core.tick.SubscriberLogPolicy
 import io.androidmcp.core.tick.UiTicker
+import io.androidmcp.ui.components.FilledCard
 import io.androidmcp.ui.components.StatusBadge
 import io.androidmcp.ui.components.operationLabels
 import io.androidmcp.ui.icon.McpIcons
-import kotlinx.coroutines.launch
 
 @Composable
 fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
@@ -63,9 +64,6 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     )
     val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = "off")
     val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = "off")
-
-    val scope = rememberCoroutineScope()
-    var benchmarking by remember { mutableStateOf(false) }
 
     var channelTick by remember { mutableIntStateOf(0) }
     // 间隔/打印策略/连接状态变化 → 重新注册，设备页可见期间即时生效
@@ -87,17 +85,31 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
         onDispose { registration.close() }
     }
 
+    // 单一状态源：三态派生（与系统设置语义一致），系统设置读取随 channelTick 周期刷新
+    val a11yStatus = remember(a11yConnected, channelTick) {
+        A11yGuidance.derive(
+            enabledServicesRaw = Settings.Secure.getString(
+                context.contentResolver,
+                "enabled_accessibility_services",
+            ),
+            accessibilityEnabled = Settings.Secure.getInt(
+                context.contentResolver,
+                "accessibility_enabled",
+                0,
+            ) == 1,
+            connected = a11yConnected,
+            componentName = ComponentName(context, McpAccessibilityService::class.java)
+                .flattenToString(),
+        )
+    }
+    val shizukuStatus = deriveShizukuStatus(shizukuAlive, shizukuPermission)
+
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // 基准测试：置于设备页最上方
-        BenchmarkCard(
-            app = app,
-            scope = scope,
-            benchmarking = benchmarking,
-            onBenchmarkingChange = { benchmarking = it },
-        )
+        BenchmarkCard(app)
 
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -112,42 +124,65 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
         FilledCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("通道健康", style = MaterialTheme.typography.titleMedium)
-                ChannelRow("AccessibilityService", a11yConnected)
-                val a11yGuidance = remember(a11yConnected, channelTick) {
-                    A11yGuidance.shouldGuide(
-                        enabledServicesRaw = Settings.Secure.getString(
-                            context.contentResolver,
-                            "enabled_accessibility_services",
-                        ),
-                        accessibilityEnabled = Settings.Secure.getInt(
-                            context.contentResolver,
-                            "accessibility_enabled",
-                            0,
-                        ) == 1,
-                        connected = a11yConnected,
-                        componentName = ComponentName(context, McpAccessibilityService::class.java)
-                            .flattenToString(),
-                    )
+                when (a11yStatus) {
+                    A11yStatus.CONNECTED -> ChannelRow("AccessibilityService", "可用", good = true)
+                    A11yStatus.ENABLED_DISCONNECTED -> ChannelRow("AccessibilityService", "已开启·未连接", good = false)
+                    A11yStatus.DISABLED -> ChannelRow("AccessibilityService", "未开启", good = false)
                 }
-                if (a11yGuidance) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ) {
+                when (a11yStatus) {
+                    A11yStatus.ENABLED_DISCONNECTED -> {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ) {
+                            Text(
+                                "辅助功能已断开（系统仍显示已开启），点击重新开启",
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+                    A11yStatus.DISABLED -> {
                         Text(
-                            "辅助功能已断开（系统仍显示已开启），点击重新开启",
-                            modifier = Modifier.padding(16.dp),
+                            "未开启，点击前往系统设置开启",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                                .padding(vertical = 4.dp),
                         )
                     }
+                    A11yStatus.CONNECTED -> Unit
                 }
-                ChannelRow("Shizuku", shizukuAlive)
-                if (shizukuAlive && !shizukuPermission) {
-                    Button(onClick = { app.shizuku.requestPermission() }) { Text("请求 Shizuku 授权") }
-                    Text("Shizuku 已运行但未授权本应用", style = MaterialTheme.typography.bodySmall)
+                when (shizukuStatus) {
+                    ShizukuStatus.READY -> ChannelRow("Shizuku", "可用", good = true)
+                    ShizukuStatus.RUNNING_UNAUTHORIZED -> ChannelRow("Shizuku", "已运行·未授权", good = false)
+                    ShizukuStatus.NOT_RUNNING -> ChannelRow("Shizuku", "未运行", good = false)
+                }
+                when (shizukuStatus) {
+                    ShizukuStatus.RUNNING_UNAUTHORIZED -> {
+                        Button(onClick = { app.shizuku.requestPermission() }) { Text("请求 Shizuku 授权") }
+                        Text("Shizuku 已运行但未授权本应用", style = MaterialTheme.typography.bodySmall)
+                    }
+                    ShizukuStatus.NOT_RUNNING -> {
+                        Text(
+                            "未运行，点击前往启动 Shizuku",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable {
+                                    context.startActivity(
+                                        context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                                            ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/")),
+                                    )
+                                }
+                                .padding(vertical = 4.dp),
+                        )
+                    }
+                    ShizukuStatus.READY -> Unit
                 }
             }
         }
@@ -163,20 +198,21 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChannelRow(name: String, healthy: Boolean) {    Row(
+private fun ChannelRow(name: String, statusText: String, good: Boolean) {
+    Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (healthy) {
+        if (good) {
             StatusBadge(
-                text = "可用",
+                text = statusText,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         } else {
             StatusBadge(
-                text = "不可用",
+                text = statusText,
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
@@ -185,13 +221,13 @@ private fun ChannelRow(name: String, healthy: Boolean) {    Row(
 }
 
 @Composable
-private fun BenchmarkCard(
-    app: AppContainer,
-    scope: kotlinx.coroutines.CoroutineScope,
-    benchmarking: Boolean,
-    onBenchmarkingChange: (Boolean) -> Unit,
-) {
+private fun BenchmarkCard(app: AppContainer) {
     val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val running by app.benchmark.running.collectAsStateWithLifecycle()
+    val lastRunFailed by app.benchmark.lastRunFailed.collectAsStateWithLifecycle()
+    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val anyChannelEnabled = matrix.values.any { it.isNotEmpty() }
+
     FilledCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,29 +239,37 @@ private fun BenchmarkCard(
                 )
                 Spacer(Modifier.size(8.dp))
                 Text("通道延迟基准 (ms)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Button(
-                    enabled = !benchmarking,
-                    onClick = {
-                        scope.launch {
-                            onBenchmarkingChange(true)
-                            try {
-                                app.benchmark.run()
-                                AppLogger.log("INFO", "Benchmark", "benchmark completed")
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                AppLogger.log("ERROR", "Benchmark", e.message ?: "failed")
-                            } finally {
-                                onBenchmarkingChange(false)
-                            }
-                        }
-                    },
-                ) { Text(if (benchmarking) "测试中…" else "重新测试") }
+                Button(enabled = !running && anyChannelEnabled, onClick = { app.benchmark.start() }) {
+                    Text(
+                        when {
+                            running -> "测试中…"
+                            benchmark.isEmpty() -> "测试"
+                            else -> "重新测试"
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
-            Operation.entries.forEach { op ->
-                val byChannel = benchmark[op] ?: return@forEach
-                if (byChannel.isEmpty()) return@forEach
+            Row(Modifier.fillMaxWidth()) {
+                Text("操作", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "a11y",
+                    Modifier.width(64.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                )
+                Text(
+                    "shizuku",
+                    Modifier.width(64.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                )
+            }
+            // 只读基准固定两行，缺数据显示 "-"：未测过时也有可见结构
+            listOf(Operation.SNAPSHOT, Operation.SCREENSHOT).forEach { op ->
+                val byChannel = benchmark[op] ?: emptyMap()
                 Row(Modifier.fillMaxWidth()) {
                     Text(
                         operationLabels[op] ?: op.name,
@@ -234,14 +278,31 @@ private fun BenchmarkCard(
                     )
                     Text(
                         byChannel[Channel.ACCESSIBILITY]?.let { "${it}ms" } ?: "-",
-                        Modifier.padding(horizontal = 8.dp),
+                        Modifier.width(64.dp),
                         style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.End,
                     )
                     Text(
                         byChannel[Channel.SHIZUKU]?.let { "${it}ms" } ?: "-",
+                        Modifier.width(64.dp),
                         style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.End,
                     )
                 }
+            }
+            val caption = when {
+                !anyChannelEnabled -> "请先在功能页启用至少一个通道"
+                benchmark.isEmpty() && lastRunFailed -> "上次测试所有通道均失败，请到日志页查看原因"
+                benchmark.isEmpty() -> "点击测试测量各通道延迟"
+                else -> null
+            }
+            if (caption != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lastRunFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
