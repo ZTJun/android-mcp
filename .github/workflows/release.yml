@@ -44,8 +44,11 @@ jobs:
 
       - name: Rename artifacts and checksum
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "android-mcp-${{ github.ref_name }}.apk"
-          sha256sum "android-mcp-${{ github.ref_name }}.apk" > "android-mcp-${{ github.ref_name }}.apk.sha256"
+          V="${{ github.ref_name }}"
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "android-mcp-$V-arm64.apk"
+          cp app/build/outputs/apk/release/app-x86_64-release.apk "android-mcp-$V-x86_64.apk"
+          cp app/build/outputs/apk/release/app-universal-release.apk "android-mcp-$V-universal.apk"
+          sha256sum android-mcp-$V-*.apk > android-mcp-$V.sha256
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -53,5 +56,7 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref, 'beta') }}
           files: |
-            android-mcp-${{ github.ref_name }}.apk
-            android-mcp-${{ github.ref_name }}.apk.sha256
+            android-mcp-${{ github.ref_name }}-arm64.apk
+            android-mcp-${{ github.ref_name }}-x86_64.apk
+            android-mcp-${{ github.ref_name }}-universal.apk
+            android-mcp-${{ github.ref_name }}.sha256

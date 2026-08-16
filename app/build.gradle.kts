@@ -15,8 +15,8 @@ android {
         applicationId = "io.androidmcp.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-beta.1"
+        versionCode = 2
+        versionName = "0.1.0-beta.2"
     }
 
     // Beta 签名：仅当 CI 提供环境变量时启用（本地 release 构建保持未签名，开发只用 debug）
@@ -35,7 +35,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("beta")?.let { signingConfig = it }
         }
@@ -73,6 +74,17 @@ android {
         // AGP 8.7 lint 与 Kotlin 2.4 UAST 存在 IncompatibleClassChangeError（lintVitalAnalyzeRelease
         // 内部崩溃，工具链 bug）。版本锁定约束下禁用 release 构建的 lintVital，debug lint 不受影响
         checkReleaseBuilds = false
+    }
+
+    splits {
+        abi {
+            // Release 三包：arm64-v8a（真机）、x86_64（模拟器）、universal（全 ABI 一体包）。
+            // 独立包仅含对应 ABI 的 native so；universal 含全部 ABI
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = true
+        }
     }
 }
 

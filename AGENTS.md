@@ -51,6 +51,7 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 - 签名：Beta keystore（本地 `.agents/keystore/` + GitHub Secrets：`BETA_KEYSTORE_BASE64/PASSWORD/ALIAS/KEY_PASSWORD`）；**密钥与密码严禁进入 tracked 文件**；正式版按规范迁移换钥
 - 版本：`versionName`/`versionCode` 只在 `app/build.gradle.kts` 修改；每次发布 versionCode +1；tag 与 versionName 完全一致
 - 发布后人工验收：资产齐全、校验和比对、安装冒烟（覆盖升级验证签名一致性）
+- **包体**：release 启用 R8（keep 规则 `app/proguard-rules.pro`，新增反射依赖必补 keep + 冒烟）；ABI splits 三包（arm64 真机/x86_64 模拟器/universal 全 ABI）；R8 的 kotlin metadata 警告无害
 
 ## 测试准则
 

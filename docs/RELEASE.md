@@ -54,14 +54,32 @@
    模拟器或真机安装冒烟（覆盖升级路径验证签名一致性）。
 7. 验收通过后在 Release 页面编辑说明（补充已知限制与换钥提示，如有）。
 
-## 4. 产物校验
+## 4. 产物与校验
 
-- Release 资产固定为两个：`android-mcp-v<tag>.apk` 与同名 `.sha256` 文件。
-- 校验命令：下载 APK 后执行 `shasum -a 256 android-mcp-v<tag>.apk`，与 Release
-  页面同名 `.sha256` 文件比对。校验和用于验证**下载完整性**，不是构建可复现性
-  （签名 APK 含签名时间戳，两次构建的字节不同属正常）。
+- Release 资产固定为四个：
+  - `android-mcp-v<tag>-arm64.apk`（真机，仅 arm64-v8a）
+  - `android-mcp-v<tag>-x86_64.apk`（模拟器，仅 x86_64）
+  - `android-mcp-v<tag>-universal.apk`（全 ABI 一体包，兼容旧设备与特殊场景）
+  - `android-mcp-v<tag>.sha256`（上述三个 APK 的汇总校验和文件）
+- 校验命令：下载 APK 后执行 `shasum -a 256 android-mcp-v<tag>-<flavor>.apk`，
+  与汇总 `.sha256` 文件对应行比对。校验和用于验证**下载完整性**，不是构建
+  可复现性（签名 APK 含签名时间戳，两次构建的字节不同属正常）。
+- 安装选择：真机默认 arm64 包；模拟器 x86_64 包；不确定 ABI 时用 universal。
 
-## 5. 失败与回滚
+## 5. 包体策略（R8 与 ABI 拆分）
+
+- release 构建启用 R8（`isMinifyEnabled=true` + `isShrinkResources=true`），
+  keep 规则在 `app/proguard-rules.pro`。**新增依赖时评估其反射面**：涉及反射或
+  序列化的库（Netty/Ktor/Conscrypt/MCP SDK 等）必须在规则文件中补充 keep，
+  否则裁剪后运行时崩溃。每次开启 R8 相关改动后必须做模拟器冒烟（plain MCP +
+  TLS 握手 + 代表性工具）。
+- ABI 拆分在 `app/build.gradle.kts` 的 `splits.abi`：独立包仅 arm64-v8a 与
+  x86_64，另产出 universal 全 ABI 包。新增 native 依赖时确认其 so 的 ABI 面
+  与 splits 配置一致。
+- R8 构建时的 kotlin metadata 解析警告属已知无害现象（AGP 8.7 的 R8 版本低于
+  Kotlin 2.4 发布时间），不影响产物。
+
+## 6. 失败与回滚
 
 - 流水线失败：进入 Actions 页查看日志。常见原因：SDK 组件缺失、Secrets 缺失、
   gradle 依赖下载超时。修复后重新推送 tag（先删除旧 tag：
