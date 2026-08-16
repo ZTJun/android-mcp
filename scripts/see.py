@@ -15,8 +15,9 @@
 import base64
 import json
 import os
-import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 LM_BASE = os.environ.get("SEE_BASE", "http://localhost:11451")
@@ -48,11 +49,17 @@ def _gemini_key():
 
 
 def _curl(url, headers, payload, timeout):
-    cmd = ["curl", "-s", "-m", str(timeout), url]
-    for h in headers:
-        cmd += ["-H", h]
-    cmd += ["-X", "POST", "-d", json.dumps(payload)]
-    return subprocess.run(cmd, capture_output=True, text=True).stdout
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={h.split(":", 1)[0].strip(): h.split(":", 1)[1].strip() for h in headers},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.read().decode("utf-8", errors="replace")
 
 
 def lmstudio(b64, mime, prompt):
