@@ -44,6 +44,14 @@ AndroidMcpApp (container 持有全部实例, companion `instance`)
 
 关键链路：MCP tools/call → McpToolController.handle → ToolDefinition.execute → ChannelRouter（双通道）→ DeviceController 实现。`McpServerService` 前台服务（connectedDevice 类型）管理生命周期：配置变化自动重启 server、矩阵变化 syncTools、token/调试配置热下发（token 不重启）。日志服务（:log 进程）配置一律由主进程经 intent extra 下发。
 
+## 打包与发行
+
+- 规范：`docs/RELEASE.md`（版本语义/tag 规则/签名密钥管理/发布流程/回滚，发布前必读）
+- CI：`.github/workflows/ci.yml`（push/PR → 单测 + debug APK artifact）；`release.yml`（tag `v*` → 签名 release 构建 + 校验和 + 自动创建 GitHub Release）
+- 签名：Beta keystore（本地 `.agents/keystore/` + GitHub Secrets：`BETA_KEYSTORE_BASE64/PASSWORD/ALIAS/KEY_PASSWORD`）；**密钥与密码严禁进入 tracked 文件**；正式版按规范迁移换钥
+- 版本：`versionName`/`versionCode` 只在 `app/build.gradle.kts` 修改；每次发布 versionCode +1；tag 与 versionName 完全一致
+- 发布后人工验收：资产齐全、校验和比对、安装冒烟（覆盖升级验证签名一致性）
+
 ## 测试准则
 
 - **JVM 单测只测纯逻辑**（codec/parser/router/registry/auth/ticker），集中在 `app/src/test/`；Android 框架类（a11y/shizuku/Ktor 服务）**不引入 Robolectric**，一律靠模拟器/真机验证

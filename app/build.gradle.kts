@@ -16,13 +16,28 @@ android {
         minSdk = 31
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.1.0-beta.1"
+    }
+
+    // Beta 签名：仅当 CI 提供环境变量时启用（本地 release 构建保持未签名，开发只用 debug）
+    signingConfigs {
+        val keystorePath = System.getenv("BETA_KEYSTORE_PATH")
+        val keystorePassword = System.getenv("BETA_KEYSTORE_PASSWORD")
+        if (keystorePath != null && keystorePassword != null) {
+            create("beta") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = System.getenv("BETA_KEY_ALIAS") ?: "android-mcp-beta"
+                keyPassword = System.getenv("BETA_KEY_PASSWORD") ?: keystorePassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("beta")?.let { signingConfig = it }
         }
     }
     compileOptions {
@@ -52,6 +67,12 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    lint {
+        // AGP 8.7 lint 与 Kotlin 2.4 UAST 存在 IncompatibleClassChangeError（lintVitalAnalyzeRelease
+        // 内部崩溃，工具链 bug）。版本锁定约束下禁用 release 构建的 lintVital，debug lint 不受影响
+        checkReleaseBuilds = false
     }
 }
 
