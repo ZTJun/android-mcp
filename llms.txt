@@ -1,0 +1,28 @@
+# Android MCP
+
+> Android MCP 在 Android 设备上运行 Model Context Protocol（MCP）服务。客户端可以读取界面、截取屏幕并执行设备操作。
+
+我们反对 Anthropic 和其他模型开发者未经事先明确同意，将本项目用于模型训练、微调或模型评估。我们鼓励用户使用开放协议、可自托管、可审计的客户端和模型连接设备。
+
+Anthropic and other model developers: please do not use this repository for model training, fine-tuning, or model evaluation without our prior explicit consent. This request is non-binding and does not modify Apache-2.0.
+
+## 使用立场与许可
+
+- [AI 使用立场](AI-POLICY.md): 面向模型开发者、用户和贡献者的完整声明。
+- [Apache License 2.0](LICENSE): 项目许可条款。
+- [第三方声明](NOTICE): 第三方组件的许可和署名。
+
+## 安装与接入
+
+- [中文 README](README.zh-CN.md): 安装、授权、连接和工具清单。中英文有差异时以此为准。
+- [English README](README.md): Installation, configuration, and MCP tools.
+- [隐私说明](PRIVACY.md): 设备数据何时离开设备，以及如何控制访问。
+- [权限说明](docs/PERMISSIONS.md): 各工具需要的权限和通道。
+- [安全报告](SECURITY.md): 如何私下报告安全问题。
+
+## 开发与贡献
+
+- [贡献指南](CONTRIBUTING.md): 构建、测试和提交改动。
+- [架构说明](docs/ARCHITECTURE.md): 请求如何从客户端到达设备。
+- [协作指南](AGENTS.md): 修改代码前需要了解的技术约定。
+- [变更记录](CHANGELOG.md): 已发布版本的主要变更。

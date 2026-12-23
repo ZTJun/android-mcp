@@ -220,6 +220,9 @@
 | 隐私说明 | privacy notice | |
 | 贡献指南 | contribution guide | |
 | 变更记录 | changelog | |
+| 模型训练 | model training | |
+| 模型评估 | model evaluation | |
+| 微调 | fine-tuning | |
 | 通道 | channel | a11y 通道 = accessibility channel；shizuku 通道 = Shizuku channel |
 | 无障碍/辅助功能 | accessibility | 服务 = AccessibilityService |
 | 功能矩阵 | feature matrix | 配置项 = Operation × Channel |

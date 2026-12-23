@@ -15,8 +15,8 @@ android {
         applicationId = "io.androidmcp.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.0-beta.2"
+        versionCode = 3
+        versionName = "0.1.0-beta.3"
     }
 
     // Beta 签名：仅当 CI 提供环境变量时启用（本地 release 构建保持未签名，开发只用 debug）
