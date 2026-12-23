@@ -1,7 +1,7 @@
 # MCP 技能扩展与可观测性设计（v1.1 剩余目标）
 
 > 日期：2026-08-16 ｜ 状态：待评审
-> 配套研究：`.agents/research/2026-08-16-c-round-feasibility.md`（本地，通知/网络监控/剪贴板可行性结论）
+> 历史设计。当前可用功能和限制见[工具文档](../../tools/)。
 > 参考项目：danielealbano/android-remote-control-mcp（57 工具，同类最强参考）
 
 ## 1. 背景与目标

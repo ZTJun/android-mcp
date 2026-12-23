@@ -110,7 +110,7 @@ override fun onCreate(savedInstanceState: Bundle?) {
 
 - [ ] **Step 2: 构建安装**
 
-Run: `./gradlew :app:assembleDebug` 且 `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+Run: `./gradlew :app:assembleDebug` 且 `adb install -r app/build/outputs/apk/debug/app-universal-debug.apk`
 Expected: 安装成功
 
 - [ ] **Step 3: 像素验证（系统导航栏区 == NavigationBar 容器色）**
@@ -758,7 +758,7 @@ Expected: BUILD SUCCESSFUL，112 单测通过
 
 - [ ] **Step 2: 安装 + 模拟器视觉回归**
 
-Run: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+Run: `adb install -r app/build/outputs/apk/debug/app-universal-debug.apk`
 
 回归清单（UI-GUIDELINES 8.0）：
 - 深/浅两模式 × 动态取色开/关：各 Tab 浏览，主题一致无固定色残留

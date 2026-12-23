@@ -24,8 +24,8 @@ class MainActivity : ComponentActivity() {
         window.setNavigationBarContrastEnforced(false)
         setContent {
             val app = (applicationContext as AndroidMcpApp).container
-            val onboarding by app.settings.onboardingComplete.collectAsStateWithLifecycle(initialValue = app.settings.onboardingComplete.value)
-            val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle(initialValue = app.settings.useDynamicColor.value)
+            val onboarding by app.settings.onboardingComplete.collectAsStateWithLifecycle()
+            val useDynamicColor by app.settings.useDynamicColor.collectAsStateWithLifecycle()
             AndroidMcpTheme(
                 darkTheme = isSystemInDarkTheme(),
                 useDynamicColor = useDynamicColor,

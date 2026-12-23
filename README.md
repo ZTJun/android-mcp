@@ -94,15 +94,43 @@ request handling, routing, and responses.
 
 ## Quick start
 
-### Build and install
+Use Android 12 (API 31) or later. Read the [privacy notice](PRIVACY.md) and
+[permission guide](docs/PERMISSIONS.md) before you grant access. Both documents are in Simplified Chinese.
+
+### Install a release
+
+Select a version on [GitHub Releases](https://github.com/ZTJun/android-mcp/releases).
+The current release is a prerelease. Expand **Assets** for that version.
+Download one APK and the `.sha256` file for the same version.
+
+| Device | APK filename suffix |
+|---|---|
+| 64-bit ARM device | `-arm64.apk` |
+| x86_64 device or emulator | `-x86_64.apk` |
+| Unknown architecture | `-universal.apk` |
+
+Verify the checksum as described in the [release guide](docs/RELEASE.md).
+Then open the APK on the device to install it. Earlier versions can have different filenames.
+
+### Build and install from source
+
+Use JDK 17, Android SDK Platform 35, and Platform-Tools.
+Set `ANDROID_HOME` and include `adb` in `PATH`.
+Connect one device with debugging authorised or start one emulator.
+Run these commands from the repository root:
 
 ```bash
-./gradlew :app:assembleDebug          # outputs app/build/outputs/apk/debug/app-debug.apk
-adb install app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebug
+adb install app/build/outputs/apk/debug/app-universal-debug.apk
 ```
 
-Requirements: JDK 17, Android SDK (platform 35), Gradle wrapper 8.10.2. See
-[AGENTS.md](AGENTS.md) for details.
+In Windows Command Prompt, use `gradlew.bat` instead of `./gradlew`.
+The build also produces `app-arm64-v8a-debug.apk` and `app-x86_64-debug.apk`.
+The `app-debug` archive from continuous integration (CI) contains all three APKs.
+
+> ⚠️ WARNING: Debug and release builds have different signatures. One cannot update the other.
+> Uninstallation deletes app data, including the access token and LAN certificate.
+> Use a separate emulator for debug builds.
 
 ### First-time setup (guided in the app)
 
@@ -281,16 +309,16 @@ python3 scripts/mcp.py press home
 ## Development
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 183 JVM tests (router/parser/codec/auth/ticker/tls/a11y/watchdog/pathguard)
+./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
+./gradlew :app:lintDebug
 ```
 
-Code structure, version pinning rationale (shizuku 13.1.0 and more), the emulator
-verification flow, and technical conventions live in [AGENTS.md](AGENTS.md) (Simplified
-Chinese). The architecture overview (service startup, requests, routing, responses) is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Simplified Chinese). Design documents are in
-`docs/superpowers/specs/`, and implementation plans are in `docs/superpowers/plans/`. Each
-MCP tool has a document in `docs/tools/<tool-name>.md` (template: `docs/tools/SAMPLE.md`).
+- [Contribution guide](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Changelog](CHANGELOG.md)
+- [Conventions and version constraints](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+- [Historical designs](docs/superpowers/specs/) and [implementation plans](docs/superpowers/plans/) describe earlier decisions. Do not use them as installation instructions.
+
+Each MCP tool has a document in `docs/tools/<tool-name>.md` (template: `docs/tools/SAMPLE.md`).
 The permission classification is in [docs/PERMISSIONS.md](docs/PERMISSIONS.md). All of
 these are in Simplified Chinese.
 
@@ -304,8 +332,9 @@ these are in Simplified Chinese.
 - Packet capture needs root or VpnService (not implemented).
 - File tools are limited to the three-path whitelist (`/sdcard/`,
   `/storage/emulated/0/`, `/data/local/tmp/`). The app's private directory is not
-  reachable. Without usage access, `get_network_usage` returns `granted=false` with
-  guidance (on Android 14+ the dumpsys path has no data).
+  reachable.
+- The app does not declare `PACKAGE_USAGE_STATS`. System settings might not list the app for usage access.
+  Without this access, `get_network_usage` tries Shizuku and returns `granted=false`. Statistics can be empty.
 - Notification tools need notification access. On Android 13+ the grant can be blocked
   by restricted settings. On Android 15+ sensitive notifications are masked on the NLS
   side. The Shizuku fallback channel can read the full text (see above).
@@ -316,4 +345,4 @@ these are in Simplified Chinese.
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE) · [Third-party notices](NOTICE)

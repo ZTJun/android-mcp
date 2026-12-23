@@ -63,14 +63,14 @@ import kotlin.time.Duration.Companion.milliseconds
 fun ServerScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val host by app.settings.bindHost.collectAsState(initial = app.settings.bindHost.value)
-    val port by app.settings.serverPort.collectAsState(initial = app.settings.serverPort.value)
-    val token by app.settings.accessToken.collectAsState(initial = app.settings.accessToken.value)
+    val host by app.settings.bindHost.collectAsState()
+    val port by app.settings.serverPort.collectAsState()
+    val token by app.settings.accessToken.collectAsState()
     val running by app.httpServer.running.collectAsState(initial = false)
-    val debugMode by app.settings.debugMode.collectAsState(initial = app.settings.debugMode.value)
+    val debugMode by app.settings.debugMode.collectAsState()
     val debugBind by app.settings.debugBind.collectAsState(initial = SettingsRepository.BIND_LOCALHOST)
-    val debugBindLabel by app.settings.debugBindLabel.collectAsState(initial = app.settings.debugBindLabel.value)
-    val lanTlsEnabled by app.settings.lanTlsEnabled.collectAsState(initial = app.settings.lanTlsEnabled.value)
+    val debugBindLabel by app.settings.debugBindLabel.collectAsState()
+    val lanTlsEnabled by app.settings.lanTlsEnabled.collectAsState()
     val tlsPort by app.settings.tlsPort.collectAsState(initial = SettingsRepository.DEFAULT_TLS_PORT)
 
     // 与 McpHttpServer 一致：调试模式用 debugBind，否则用 bindHost；局域网（::）+ 开关 = TLS

@@ -1,7 +1,7 @@
 # UI/UX 开发规范（Material Design 3）
 
 > 本文件是 Android MCP 的 UI 开发规范（设计令牌、页面结构、组件用法、图标政策与验证流程）。
-> 技术约定（Compose 版本限制、a11y 语义合并等）见根 [AGENTS.md](../AGENTS.md) 第 17 条与第 10 条。
+> Compose 版本约束和无障碍语义合并见[协作指南](../AGENTS.md#compose-与状态)。
 > 规范依据：m3.material.io 官方文档（2025 改版后 URL）+ android/nowinandroid、android/compose-samples、
 > JunkFood02/Seal 三个生产级 Compose MD3 应用的落地取证。
 
@@ -165,7 +165,7 @@ Tab 顺序：**MCP / 设备 / 功能 / 日志 / 设置**（设置最右）；除
 ## 8. 验证流程
 
 - 每次 UI 改动：`./gradlew :app:testDebugUnitTest`（全量）+ `:app:assembleDebug`
-- 模拟器视觉回归清单（见 `.agents/AGENTS.md` 测试步骤）：深/浅两模式 × 动态取色开/关 × a11y 开启下各页滚动与点击
+- 模拟器视觉回归：分别验证深色和浅色模式、动态取色开启和关闭时的界面。在无障碍服务开启时检查各页滚动与点击。
 - 新增 UI 若含列表必须复查语义合并与键唯一；新设置键必须 distinctUntilChanged
 
 ## 9. 减包体评估（终判，2026-08-16）

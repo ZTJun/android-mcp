@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
 - [ ] **Step 4: 构建验证**
 
 Run: `./gradlew :app:assembleDebug`
-Expected: `BUILD SUCCESSFUL`，产出 `app/build/outputs/apk/debug/app-debug.apk`
+Expected: `BUILD SUCCESSFUL`。当前版本的通用 APK 为 `app/build/outputs/apk/debug/app-universal-debug.apk`。
 
 - [ ] **Step 5: Commit**
 

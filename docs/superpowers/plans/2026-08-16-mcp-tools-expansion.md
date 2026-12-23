@@ -20,7 +20,7 @@
 - DataStore 派生流必须 `.distinctUntilChanged()`；LazyColumn 必须 `semantics(mergeDescendants = true)`
 - 行为以 AOSP 为准；涉及 Android API 语义先查官方文档/AOSP 源码再实现，禁止臆想；同一实现 ≥2 次未达预期先调查相似实现
 - 子代理不提交 git；不引入 Robolectric；`testDebugUnitTest` 全绿 + `assembleDebug` 通过才算完成
-- 设备验证优先 MCP 工具/`scripts/mcp.py`（token 见本地 `.agents/AGENTS.md`），非必要不用 adb；通知授权、安装 APK 可用 adb
+- 设备验证优先使用 MCP 工具或 `scripts/mcp.py`，接入步骤见[中文 README](../../../README.zh-CN.md)。通知授权、安装 APK 可用 adb。
 - 注释风格与现有文件一致，不新增冗余注释
 
 ---
@@ -410,7 +410,7 @@ override suspend fun globalAction(action: String): Unit = withService { service 
 </queries>
 ```
 
-- [ ] **Step 3: 构建 + 模拟器验证** — `assembleDebug`、安装、a11y 权限就绪后（`.agents/AGENTS.md` 的 force-stop→settings→start 顺序）：
+- [ ] **Step 3: 构建和模拟器验证**：运行 `assembleDebug`，安装应用，确认无障碍服务已连接：
   - `scripts/mcp.py snap` 确认服务可达；直接经 MCP 调 `tools/call open_app {"package":"com.android.settings"}`（或用脚本 raw 调用）→ 屏幕切到设置；
   - `tools/call open_notifications` → 通知栏展开；`press home` 收起。
   - 失败时按「AOSP 为准」先查 BAL（后台 Activity 启动）对 a11y 服务的豁免文档再修。
@@ -713,7 +713,7 @@ private suspend fun uidToPackageMap(): Map<Int, String> = withContext(Dispatcher
 
 `parseLs` 为同文件私有纯函数（JVM 可测但 Android 框架类文件不参与 JVM 单测——其正确性靠模拟器验证）。
 
-- [ ] **Step 2: 构建 + 模拟器验证** — 装 APK、shizuku daemon 存活（`.agents/AGENTS.md` starter 法）：
+- [ ] **Step 2: 构建和模拟器验证**：安装 APK，确认 Shizuku 正在运行并已授权：
   - MCP 调 `list_files {"path":"/sdcard/"}`、写读往返 `write_file`+`read_file` 于 `/sdcard/Download/mcp_test.txt`（中文内容验证 UTF-8）、`append_file`、白名单拒绝案例（`/system/etc/hosts` 报错）、`delete_file` 清理；
   - `list_tcp_connections` 返回数组；`get_network_usage`（shizuku 路径）返回 apps；
   - `pinch {"scale":0.5}` 于桌面无异常返回；`open_app`/`close_app`（对 `com.android.settings`）生效。
@@ -1034,7 +1034,7 @@ object ScrollGeometry {
 - Consumes: Task 1 的 NOTIFICATIONS 枚举、Task 2 拆分
 - Produces: `NotificationProvider`（`listenerGranted: StateFlow<Boolean>`、`markListener(granted: Boolean)`、`active(): List<McpNotification>`、`open/dismiss/snooze/action/reply`）；`McpNotification(id, packageName, appLabel, title, text, postTime, canReply, actions)`；`NotificationDumpParser.parseList(text): List<RawNotificationKey>`、`parseGet(text): ParsedNotification`；工具 `notification_list/open/dismiss/snooze/action/reply`
 
-**核心实现要点**（AOSP 语义，参考 danielealbano 六工具与 C 轮归档 `.agents/research/2026-08-16-c-round-feasibility.md` 第一节）：
+**核心实现要点**（按 AOSP 语义，参考 danielealbano 的六个通知工具）：
 
 - [ ] **Step 1: 纯逻辑先行（TDD）** — `NotificationDumpParserTest`：
   - fixture 1（list 输出行）：`NotificationRecord(0x07a36d82314ab2): pkg=com.example.user UserHandle{0} id=7 tag=null key=0|com.example.user|7|null|10123: Notification(channel=chat ...)` → 断言 key/`0|com.example.user|7|null|10123`、pkg、id；
@@ -1268,7 +1268,7 @@ init { UiTicker.register("watchdog", 1000) { tick -> watchdog.tick(tick) } }
 - Modify: `AGENTS.md`（「v1.1 已完成」追加本轮；剩余目标勾销 MCP 技能扩展/可观测性/功能三项；技术约定补通知/剪贴板/文件白名单要点）
 - Modify: `docs/UI-GUIDELINES.md`（如需：矩阵灰显规则、可观测性子页条目）
 
-**约束**：提交前必检清单全过（见本地 `.agents/AGENTS.md`「提交前必检清单」一节：路径中性/无密钥/身份统一/产物不入库）；无 token/密钥；commit message 中性 `类型: 简述`。
+**约束**：按[贡献指南](../../../CONTRIBUTING.md)检查提交内容。不要提交本机路径、令牌、密钥或构建产物。
 
 - [ ] **Step 1: README 更新** — 特性列表补 26 工具与可观测性；工具表按 3.1–3.7 分类；通知授权步骤（含 Android 13+ 受限设置提示）；会话上限/指纹/二维码段落保持原样。
 - [ ] **Step 2: AGENTS.md 更新** — 已完成清单、剩余目标勾销、技术约定新增条目（通知脱敏、路径白名单、AOSP 为准）。

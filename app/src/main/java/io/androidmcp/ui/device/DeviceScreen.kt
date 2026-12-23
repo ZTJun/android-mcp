@@ -63,11 +63,9 @@ fun DeviceScreen(app: AppContainer, modifier: Modifier = Modifier) {
     val shizukuAlive by app.shizuku.binderAlive.collectAsStateWithLifecycle()
     val shizukuPermission by app.shizuku.permissionGranted.collectAsStateWithLifecycle()
 
-    val deviceIntervalMs by app.settings.tickerDeviceIntervalMs.collectAsStateWithLifecycle(
-        initialValue = app.settings.tickerDeviceIntervalMs.value,
-    )
-    val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle(initialValue = app.settings.tickerDeviceSuccessLog.value)
-    val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle(initialValue = app.settings.tickerDeviceSkipLog.value)
+    val deviceIntervalMs by app.settings.tickerDeviceIntervalMs.collectAsStateWithLifecycle()
+    val deviceSuccessCode by app.settings.tickerDeviceSuccessLog.collectAsStateWithLifecycle()
+    val deviceSkipCode by app.settings.tickerDeviceSkipLog.collectAsStateWithLifecycle()
 
     var channelTick by remember { mutableIntStateOf(0) }
     // 间隔/打印策略/连接状态变化 → 重新注册，设备页可见期间即时生效
@@ -226,10 +224,10 @@ private fun ChannelRow(name: String, statusText: String, good: Boolean) {
 
 @Composable
 private fun BenchmarkCard(app: AppContainer) {
-    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle(initialValue = app.settings.benchmarkResults.value)
+    val benchmark by app.settings.benchmarkResults.collectAsStateWithLifecycle()
     val running by app.benchmark.running.collectAsStateWithLifecycle()
     val lastRunFailed by app.benchmark.lastRunFailed.collectAsStateWithLifecycle()
-    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = app.settings.featureMatrix.value)
+    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle()
     val anyChannelEnabled = matrix.values.any { it.isNotEmpty() }
     // 定稿字号：标题 22/500、按钮 16/600、表头 15/500、数据 13/400
     val cardTitleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Medium)

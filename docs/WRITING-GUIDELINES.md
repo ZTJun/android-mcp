@@ -1,8 +1,7 @@
 # 文档写作规范（ASD-STE100 适配）
 
 > 本规范规定 Android MCP 项目文档的写作流程、双语政策与语言规则。
-> 英文规则基于 ASD-STE100 Simplified Technical English **Issue 8**（53 条 Writing Rules，
-> 官方 PDF 已逐条核对，见研究归档 `.agents/research/2026-08-16-ste-rules.md`）。
+> 英文规则基于 ASD-STE100 Simplified Technical English **Issue 8**（53 条 Writing Rules）。
 > 完整 STE Dictionary（Part 2 词典）**暂未敲定**，以本规范 §5 项目术语对照表临时兜底，
 > 见 §7 占位符说明。
 
@@ -21,7 +20,7 @@
 | 对象 | 原因 | 规则归属 |
 |---|---|---|
 | 代码注释 | 跟随代码与维护者习惯（中文），术语一致即可 | 仓库技术约定 |
-| commit message | 已有 `类型: 简述` 约定 | 本地 `.agents/AGENTS.md` |
+| commit message | 已有 `类型: 简述` 约定 | [贡献指南](../CONTRIBUTING.md) |
 | UI 文案（应用内字符串） | 产品字符串，非技术文档 | `docs/UI-GUIDELINES.md` |
 | 运行时日志与工具错误文案 | 面向 agent 的可执行错误信息，须简短可行动 | 仓库技术约定（AGENTS.md） |
 | LICENSE 等法务文件 | 原文不可改写 | — |
@@ -201,7 +200,7 @@
    `> **注意**：<无破坏性但需留意>`（与英文 IMPORTANT 对应）。
 5. **标点与数字**：全角标点；数字与单位之间空格；代码/命令/英文标识符用反引号包裹。
 6. **一致风格**：同一动作同一写法（如「点击」不混用「点按」）；「的/地/得」使用正确。
-7. **中性铁律**（本地 `.agents/AGENTS.md` 必检清单）：无本机路径/token/代理端口/个人邮箱；
+7. **中性要求**：不要写入本机路径、真实令牌、个人代理配置或个人邮箱；
    英文原文引用不受影响。
 8. **标点习惯**：中文正文尽量不使用斜杠（/）与双破折号（——）。并列列举用顿号（、）
    或「和」；二选一用「或」；解释说明用括号或冒号承接；链式导航与流程用「从 X 到 Y」
@@ -214,6 +213,13 @@
 
 | 中文 | English（权威写法） | 备注 |
 |---|---|---|
+| 通用 APK | universal APK | 不按 ABI 拆分 |
+| 校验和 | checksum | 发行文件使用 SHA-256 |
+| 签名证书 | signing certificate | APK 签名，不是局域网 TLS 证书 |
+| 安全报告 | security report | |
+| 隐私说明 | privacy notice | |
+| 贡献指南 | contribution guide | |
+| 变更记录 | changelog | |
 | 通道 | channel | a11y 通道 = accessibility channel；shizuku 通道 = Shizuku channel |
 | 无障碍/辅助功能 | accessibility | 服务 = AccessibilityService |
 | 功能矩阵 | feature matrix | 配置项 = Operation × Channel |

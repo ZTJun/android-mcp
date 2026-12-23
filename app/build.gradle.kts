@@ -71,11 +71,10 @@ android {
     }
 
     lint {
-        // AGP 8.7 lint 与 Kotlin 2.4 UAST 存在 IncompatibleClassChangeError（lintVitalAnalyzeRelease
-        // 内部崩溃，工具链 bug）。版本锁定约束下禁用 release 构建的 lintVital，debug lint 不受影响
+        // AGP 8.7.3 与 Kotlin 2.4.0 下，lintVitalAnalyzeRelease 和以下检测器触发
+        // IncompatibleClassChangeError。升级工具链时移除这两项豁免，执行 clean 后
+        // 验证 :app:lintDebug 和 :app:assembleRelease 均能完成（含 lintVital）。
         checkReleaseBuilds = false
-        // TODO(临时): Compose runtime 检测器与 Kotlin 2.4 analysis API 不兼容（IncompatibleClassChangeError），
-        // 只跑 NewApi 检查，分析完还原
         disable += listOf(
             "FrequentlyChangingValue",
             "RememberInComposition",
@@ -86,8 +85,7 @@ android {
 
     splits {
         abi {
-            // Release 三包：arm64-v8a（真机）、x86_64（模拟器）、universal（全 ABI 一体包）。
-            // 独立包仅含对应 ABI 的 native so；universal 含全部 ABI
+            // Debug 和 Release 都生成两个按 ABI 拆分的 APK 和一个通用 APK。
             isEnable = true
             reset()
             include("arm64-v8a", "x86_64")

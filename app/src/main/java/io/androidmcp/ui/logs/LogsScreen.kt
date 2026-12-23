@@ -68,11 +68,11 @@ fun LogsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val logServerOn by app.settings.logServerEnabled.collectAsState(initial = app.settings.logServerEnabled.value)
+    val logServerOn by app.settings.logServerEnabled.collectAsState()
 
-    val logsIntervalMs by app.settings.tickerLogsIntervalMs.collectAsState(initial = app.settings.tickerLogsIntervalMs.value)
-    val logsSuccessCode by app.settings.tickerLogsSuccessLog.collectAsState(initial = app.settings.tickerLogsSuccessLog.value)
-    val logsSkipCode by app.settings.tickerLogsSkipLog.collectAsState(initial = app.settings.tickerLogsSkipLog.value)
+    val logsIntervalMs by app.settings.tickerLogsIntervalMs.collectAsState()
+    val logsSuccessCode by app.settings.tickerLogsSuccessLog.collectAsState()
+    val logsSkipCode by app.settings.tickerLogsSkipLog.collectAsState()
 
     // 自动刷新由 UiTicker 驱动本地计数；AppBar 右上角刷新按钮经 appBarRefreshTick 触发
     var refreshTick by remember { mutableIntStateOf(0) }

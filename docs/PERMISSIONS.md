@@ -38,7 +38,7 @@
 |---|---|---|---|
 | 辅助功能（无障碍） | a11y 通道全部能力 | 设置 → 无障碍 → Android MCP | 断开时 Device Tab 有引导横幅；`uiautomator` 会短暂顶掉 |
 | 通知使用权 | 通知主通道（NLS） | 设置 → 通知使用权 → Android MCP | **Android 13+ 侧载应用需先「允许受限设置」**（应用信息 → ⋮）；Android 15 敏感通知对非受信 listener 遮蔽（副通道不受影响） |
-| 使用情况访问 | `get_network_usage` 主路径（NetworkStatsManager 跨应用查询） | 设置 → 使用情况访问 → Android MCP | 未授权时工具不报错，返回 `granted=false` + 引导，走 Shizuku 副通道 |
+| 使用情况访问 | `get_network_usage` 的 NetworkStatsManager 查询 | 当前应用未声明 `PACKAGE_USAGE_STATS`，系统设置中可能没有此入口 | 无此授权时尝试 Shizuku，返回 `granted=false`，统计结果可能为空 |
 | 剪贴板读取（隐式） | `get_clipboard` | 无显式设置项 | Android 10+ 仅焦点窗口/默认 IME 可读；App 用可聚焦 overlay 技巧读取，读他人写入时 Android 12+ 弹系统 toast |
 
 ## 5. 包可见性（`<queries>`）

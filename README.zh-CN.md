@@ -58,14 +58,32 @@ UI 快照、点击、滑动、中文输入、截图、应用管理，全部通�
 
 ## 快速开始
 
-### 构建与安装
+需要 Android 12（API 31）或更高版本。授权前请阅读[隐私说明](PRIVACY.md)和[权限说明](docs/PERMISSIONS.md)。
+
+### 安装发行版
+
+从 [GitHub Releases](https://github.com/ZTJun/android-mcp/releases) 选择版本。当前版本为预发布版，请展开对应版本的 Assets。只需下载一个 APK 和同版本的 `.sha256` 文件。
+
+| 设备 | APK 文件名后缀 |
+|---|---|
+| 64 位 ARM 设备 | `-arm64.apk` |
+| x86_64 设备或模拟器 | `-x86_64.apk` |
+| 不确定设备架构 | `-universal.apk` |
+
+按[发行说明](docs/RELEASE.md)核对校验和，再在设备上打开 APK 安装。早期版本的文件名可能不同。
+
+### 从源码构建并安装
+
+准备 JDK 17、Android SDK Platform 35 和 Platform-Tools。设置 `ANDROID_HOME`，确保 `adb` 在 `PATH` 中。连接一台已授权调试的设备或启动一个模拟器。在仓库根目录执行：
 
 ```bash
-./gradlew :app:assembleDebug          # 产出 app/build/outputs/apk/debug/app-debug.apk
-adb install app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebug
+adb install app/build/outputs/apk/debug/app-universal-debug.apk
 ```
 
-环境要求：JDK 17、Android SDK（platform 35）、gradle wrapper 8.10.2。详见 [AGENTS.md](AGENTS.md)。
+Windows 命令提示符下用 `gradlew.bat` 代替 `./gradlew`。构建还会生成 `app-arm64-v8a-debug.apk` 和 `app-x86_64-debug.apk`。CI 的 `app-debug` 归档包含这三个 APK。
+
+> ⚠️ 警告：调试版与发行版签名不同，不能直接覆盖安装。卸载会清除应用数据，包括访问令牌和局域网证书。建议用单独的模拟器测试调试版。
 
 ### 首次配置（App 内引导）
 
@@ -222,11 +240,14 @@ python3 scripts/mcp.py press home
 ## 开发
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 183 个 JVM 单测（router、parser、codec、auth、ticker、tls、a11y、watchdog、pathguard）
+./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebug
+./gradlew :app:lintDebug
 ```
 
-代码结构、版本锁定原因（shizuku 13.1.0 等）、模拟器验证流程、技术约定详见 [AGENTS.md](AGENTS.md)。架构全览（从服务启动到请求、路由、应答的全链路）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。设计文档在 `docs/superpowers/specs/`，实现计划在 `docs/superpowers/plans/`。
+- [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md) · [变更记录](CHANGELOG.md)
+- [技术约定和版本锁定](AGENTS.md) · [架构](docs/ARCHITECTURE.md)
+- [历史设计](docs/superpowers/specs/)和[实现计划](docs/superpowers/plans/)记录当时的决策，不作为当前安装指南。
 
 每个 MCP 工具的功能、参数与用例见 `docs/tools/<工具名>.md`（模板 `docs/tools/SAMPLE.md`）。权限分类见 [docs/PERMISSIONS.md](docs/PERMISSIONS.md)。
 
@@ -236,11 +257,11 @@ python3 scripts/mcp.py press home
 - MCP 会话无 TTL，但 server 重启（监听地址变更、进程重启）后旧会话失效，客户端会自动重建 initialize
 - 网络抓包需 root/VpnService（未实现）
 - 文件工具路径限定三前缀白名单：`/sdcard/`、`/storage/emulated/0/`、`/data/local/tmp/`。app 私有目录不可达。
-- `get_network_usage` 未授予使用情况访问时（Android 14+ dumpsys 无数据）返回 `granted=false` + 授权引导。
+- 当前应用未声明 `PACKAGE_USAGE_STATS`。系统设置中可能没有使用情况访问入口。此时 `get_network_usage` 尝试通过 Shizuku 查询，返回 `granted=false`，统计结果可能为空。
 - 通知工具依赖通知使用权授权。Android 13+ 可能被受限设置拦截。Android 15+ 敏感通知在 NLS 侧被遮蔽（Shizuku 副通道可读全文，见上）。
 - Shizuku 每次重启手机需重新启动（无线调试方式）；shizuku uiautomator 会短暂顶掉 a11y 服务（系统固有）
 - 调试模式免 token 加局域网绑定会无凭据暴露端点（App 内红字警告，默认关闭）
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE) · [第三方声明](NOTICE)

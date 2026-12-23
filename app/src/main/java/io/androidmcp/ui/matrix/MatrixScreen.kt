@@ -44,7 +44,7 @@ fun MatrixScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle(initialValue = app.settings.featureMatrix.value)
+    val matrix by app.settings.featureMatrix.collectAsStateWithLifecycle()
     val a11yConnected by app.a11yController.connected.collectAsStateWithLifecycle()
     val listenerGranted by app.notificationProvider.listenerGranted.collectAsStateWithLifecycle()
 
