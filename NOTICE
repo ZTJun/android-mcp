@@ -6,7 +6,9 @@ This file lists direct release dependencies at their resolved versions and
 selected related components. It is not a complete inventory of transitive
 dependencies or bundled native libraries.
 
-The project license is Apache License 2.0. See LICENSE in this repository.
+Original project material: NCRL-1.0 (LICENSE). Earlier grants remain valid.
+Third-party components retain their own terms. See LICENSE-APACHE-2.0
+for the Apache License applicable to the Gradle wrapper and components below.
 
 COMPONENTS UNDER APACHE LICENSE 2.0
 

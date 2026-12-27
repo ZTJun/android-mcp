@@ -116,7 +116,7 @@ fun SettingsScreen(
         item {
             ListItem(
                 headlineContent = { Text("关于本应用") },
-                supportingContent = { Text("版本信息、开源许可证") },
+                supportingContent = { Text("版本信息、软件许可证") },
                 leadingContent = {
                     Icon(
                         McpIcons.InfoTab,

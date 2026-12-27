@@ -2,10 +2,14 @@
 
   <h1>Android MCP</h1>
 
-  <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License">
+  <img src="https://img.shields.io/badge/license-NCRL--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/platform-Android%2012+-blue" alt="Platform">
 
 </div>
+
+> **Source-available · [NCRL-1.0](LICENSE)** — Applies to original project material. Third-party material retains its own terms. Commercial linking is subject to §2.
+> **AI use:** Check §§3–5 before training, evaluation or runtime integration. Covered parties may have to publish affected model weights and inference code.
+
 
 <br>
 
@@ -345,4 +349,4 @@ these are in Simplified Chinese.
 
 ## License
 
-[Apache License 2.0](LICENSE) · [Third-party notices](NOTICE)
+[NCRL-1.0](LICENSE) · [Third-party notices](NOTICE)

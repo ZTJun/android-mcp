@@ -27,3 +27,7 @@ adb install app/build/outputs/apk/debug/app-universal-debug.apk
 ## 提交改动
 
 提交信息使用 `类型: 简述` 格式，例如 `docs: 更新安装说明`。在 GitHub 的 `Pull requests` 页面提交改动。说明改动原因、验证环境和结果。若有相关问题，请附链接。
+
+## 贡献许可
+
+请在提交贡献时明确确认：你有权将本次原创贡献按 [NCRL-1.0](LICENSE) 授权给所有接收者。第三方材料请单独列明来源和许可。

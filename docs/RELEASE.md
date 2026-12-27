@@ -2,7 +2,7 @@
 
 本文面向维护者，说明 Android MCP 的版本号、签名密钥和 GitHub 发布流程。
 
-发布前运行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`，确认没有解析失败的依赖。按实际版本更新 [NOTICE](../NOTICE)。另行核对传递依赖、原生库和上游署名要求，检查分发的 APK 是否随附所需许可文本。仓库中的声明不会自动打包进 APK。
+发布前运行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`，确认没有解析失败的依赖。按实际版本更新 [NOTICE](../NOTICE)。另行核对传递依赖、原生库和上游署名要求，检查分发的 APK 是否随附所需许可文本。将根目录下的 `LICENSE`、`LICENSE-APACHE-2.0` 和 `NOTICE` 同步到 `app/src/main/assets/licenses/`，核对 APK 中的副本，并按 NCRL 第 2 节提供对应源码。
 流水线配置见 [`.github/workflows/release.yml`](../.github/workflows/release.yml)。
 版本变更见[版本记录](../CHANGELOG.md)。
 
