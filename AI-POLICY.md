@@ -16,7 +16,7 @@
 
 ## 与许可证的关系
 
-这是一份非约束性的公开声明，不是附加许可条款。项目继续采用 [Apache License 2.0](LICENSE)。本声明不改变许可证授予任何人的权利，也不要求使用者另行取得许可。第三方材料适用各自的[许可和声明](NOTICE)。
+这是一份非约束性的公开声明，不是附加许可条款。项目原创内容采用 [NCRL-1.0](LICENSE)。本声明不改变许可证授予任何人的权利，也不要求使用者另行取得许可。第三方材料适用各自的[许可和声明](NOTICE)。
 
 ## English summary
 
@@ -24,4 +24,4 @@
 
 Please do not collect our code, documentation, or tests for these purposes, directly or through third parties. If already collected, please exclude these materials from future training and evaluation datasets.
 
-We encourage the use of open-protocol, self-hostable, and auditable clients and models. Check the data retention and training settings of your client before connecting. This statement is a non-binding request. It adds no conditions to the [Apache License 2.0](LICENSE).
+We encourage the use of open-protocol, self-hostable, and auditable clients and models. Check the data retention and training settings of your client before connecting. This statement is a non-binding request. It adds no conditions to the [NCRL-1.0](LICENSE).

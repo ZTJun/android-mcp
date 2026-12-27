@@ -2,10 +2,14 @@
 
   <h1>Android MCP</h1>
 
-  <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="License">
+  <img src="https://img.shields.io/badge/license-NCRL--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/platform-Android%2012+-blue" alt="Platform">
 
 </div>
+
+> **源码可见 · [NCRL-1.0](LICENSE)**：适用于项目原创内容，第三方材料保留原许可。商业链接须遵守第 2 节。
+> **AI 使用**：训练、评估或运行时集成前请查阅第 3–5 节。受约束方可能需要公开相关模型权重和推理代码。
+
 
 <br>
 
@@ -264,4 +268,4 @@ python3 scripts/mcp.py press home
 
 ## License
 
-[Apache License 2.0](LICENSE) · [第三方声明](NOTICE)
+[NCRL-1.0](LICENSE) · [第三方声明](NOTICE)
